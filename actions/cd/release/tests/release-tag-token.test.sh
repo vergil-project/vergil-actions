@@ -179,7 +179,7 @@ case_cd_release_mints_before_publish() {
       "actions/create-github-app-token@v3" || return 0
     expect "$name" "mint continue-on-error" \
       "$(q "Mint release tag token" '."continue-on-error" // "absent"')" "absent" || return 0
-    expect "$name" "mint app-id" "$(q "Mint release tag token" '.with."app-id"')" \
+    expect "$name" "mint client-id" "$(q "Mint release tag token" '.with."client-id"')" \
       '${{ secrets.APP_CLIENT_ID }}' || return 0
     expect "$name" "mint private-key" "$(q "Mint release tag token" '.with."private-key"')" \
       '${{ secrets.APP_PRIVATE_KEY }}' || return 0

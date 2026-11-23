@@ -17,7 +17,7 @@ never the checkout's `GITHUB_TOKEN`.
   id: tag_token
   uses: actions/create-github-app-token@v3
   with:
-    app-id: ${{ secrets.APP_CLIENT_ID }}
+    client-id: ${{ secrets.APP_CLIENT_ID }}
     private-key: ${{ secrets.APP_PRIVATE_KEY }}
     owner: ${{ github.repository_owner }}
     repositories: ${{ github.event.repository.name }}
