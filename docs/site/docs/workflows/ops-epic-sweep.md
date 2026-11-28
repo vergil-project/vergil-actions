@@ -76,7 +76,7 @@ The `epic-sweep` job runs in `ghcr.io/vergil-project/<prefix>-base:latest`:
    fails unless it prints `automation`: vergil-tooling verifies that the
    token was minted by the App the variable names before any write.
 4. Runs `vrg-epic-audit --close --window-days "$WINDOW_DAYS"` with the App
-   token as `GH_TOKEN`, `VRG_AUTOMATION_APP` and `VRG_EPIC_SWEEP=1`.
+   token as `GH_TOKEN` and `VRG_EPIC_SWEEP=1`.
 
 `vrg-epic-audit --close` runs its passes in this order:
 
