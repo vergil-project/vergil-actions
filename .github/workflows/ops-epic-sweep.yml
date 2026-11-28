@@ -104,6 +104,9 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           VRG_TRUSTED_AUTHORS: ${{ vars.VRG_TRUSTED_AUTHORS }}
+          # Names the automation App that vrg-epic-audit verifies (via
+          # vergil-tooling's lib/automation_identity) before the automated --close.
+          VRG_AUTOMATION_APP: ${{ vars.VRG_AUTOMATION_APP }}
           # Authorizes the automated --close (the tool is otherwise human-only);
           # see vrg-epic-audit _SWEEP_ENV.
           VRG_EPIC_SWEEP: "1"

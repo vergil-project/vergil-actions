@@ -56,6 +56,7 @@ user agent syncs advisory states with `vrg-security-record sync`.
 | Variable | Required | Description |
 | -------- | -------- | ----------- |
 | `VRG_TRUSTED_AUTHORS` | yes | Org-level Actions variable holding the trusted-authors configuration, published with `vrg-trusted-authors publish` (see [VRG_TRUSTED_AUTHORS](../configuration.md#vrg_trusted_authors)). Passed to the `vrg-epic-audit --close` step and to the `report` job's `ops/report` step, which stop when it is missing or invalid |
+| `VRG_AUTOMATION_APP` | yes | Org-level Actions variable holding the automation App's slug (see [step 10 of the App setup](../configuration.md#app_client_id-and-app_private_key)). Read by both the `epic-sweep` and `report` jobs. An unset or empty value fails the reconcile step |
 
 ## Jobs and check names
 
@@ -75,7 +76,7 @@ The `epic-sweep` job runs in `ghcr.io/vergil-project/<prefix>-base:latest`:
    fails unless it prints `automation`: vergil-tooling verifies that the
    token was minted by the App the variable names before any write.
 4. Runs `vrg-epic-audit --close --window-days "$WINDOW_DAYS"` with the App
-   token as `GH_TOKEN` and `VRG_EPIC_SWEEP=1`.
+   token as `GH_TOKEN`, `VRG_AUTOMATION_APP` and `VRG_EPIC_SWEEP=1`.
 
 `vrg-epic-audit --close` runs its passes in this order:
 
