@@ -55,10 +55,16 @@ deletion) and the cross-repository reach (the org's `.github` epics, the
 org's `packages` index) these workflows need.
 
 **Who uses it.** Every repository with an `ops.yml` needs these secrets, not
-only library repositories, and so does every caller of `cd-docs.yml`,
-`cd-docs-refresh.yml` or `publish-index.yml`, whose reporting jobs mint the
-App token on `develop` (the secrets are optional there, but a run that does
-not pass them turns its reporting job red):
+only library repositories. So does every caller of `cd-docs.yml` or
+`cd-docs-refresh.yml`: the docs deploy pushes `gh-pages` with the App token
+on every run, on `main` as well as `develop`, and fails without the
+secrets, and the reporting job mints the App token on `develop`. A caller of `publish-index.yml` needs them for
+its reporting job on `develop`. These workflows declare the secrets
+optional, but a run that does not pass them turns the deploy or the
+reporting job red. Pass them as on the other App-key workflows:
+`secrets: inherit` from a caller in vergil-project, by name from a caller in
+another org (see [The automation environment](#the-automation-environment)
+below):
 
 | Workflow | Job or step | Token scope |
 | -------- | ----------- | ----------- |
@@ -68,6 +74,7 @@ not pass them turns its reporting job red):
 | [`ops-epic-rollup.yml`](workflows/ops-epic-rollup.md) | `epic-rollup` (from the caller's `epic-rollup.yml`) | Calling repository and the epic repository |
 | [`ops-epic-sweep.yml`](workflows/ops-epic-sweep.md) | `epic-sweep` | Every repository the App is installed on in the org |
 | [`ops-upstream-refresh.yml`](workflows/ops-upstream-refresh.md) | `publish` (`vrg-upstream-refresh publish` mints the token itself) | Calling repository only |
+| [`cd-docs.yml`](actions/cd-docs-deploy.md) | `docs` (pushes `gh-pages`, also when nested in `cd-docs-refresh.yml`) | Calling repository only, Contents write |
 | [`cd-release.yml`](workflows/cd-release.md#secrets) | `release` (pushes the release tags) | Calling repository only, Contents write |
 | [`cd-release.yml`](workflows/cd-release-packages.md) | Package-index dispatch | `<org>/packages` only |
 | vergil-actions' own `cd.yml` | `release` | vergil-actions only |
@@ -187,10 +194,16 @@ environment the repository does not have creates it with no branch policy.
 **Who declares it.** Every job in vergil-actions that reads `APP_CLIENT_ID`
 or `APP_PRIVATE_KEY` declares `environment: automation`, as must any
 repository-local job that mints an automation App token. A calling job cannot
-declare an environment, and environment secrets reach a reusable workflow in
-another repository only when the caller passes `secrets: inherit`, so the
-callers of these workflows pass `secrets: inherit` (vrg-validate's
-secrets-inherit check allows it only for the App-key workflows).
+declare an environment, so the caller passes the keys on, and they reach the
+called workflow's jobs that declare `environment: automation` by either of
+two routes:
+
+- **Within vergil-project**, the caller passes `secrets: inherit`.
+  vrg-validate's secrets-inherit check allows it only to the vergil-actions
+  workflows that read these keys.
+- **Across organizations**, where `secrets: inherit` passes nothing, the
+  caller passes `APP_CLIENT_ID` and `APP_PRIVATE_KEY` by name. A call job
+  also passes them by name to its own repository's local reusable workflow.
 
 **Checking it.** List a repository's environment secrets with
 `gh secret list --repo <org>/<repo> --env automation`: it must list both
@@ -326,10 +339,11 @@ branch.
 subkey. `index-signing` admits `develop` because `repository_dispatch` and
 `schedule` runs always use the default branch.
 
-Environment secrets reach these cross-repo reusable workflows **only** when
-the caller passes `secrets: inherit`. An explicit `secrets:` map leaves them
-empty (vergil-project/packages#6). See
-[Release publishing secrets](getting-started.md#release-publishing-secrets).
+Neither workflow declares the signing secrets. Within vergil-project the
+caller passes `secrets: inherit`, which carries them. A `[package]`
+repository outside vergil-project cannot sign its packages yet
+([vergil-project/.github#1592](https://github.com/vergil-project/.github/issues/1592)).
+See [Release publishing secrets](getting-started.md#release-publishing-secrets).
 
 The GitHub App behind `APP_CLIENT_ID` / `APP_PRIVATE_KEY` must also be
 installed on `<org>/packages` with **Contents: Read & write**, so that
@@ -482,8 +496,9 @@ See [Binary package environments](#binary-package-environments).
 - [ ] Create a `package-signing` environment whose deployment-branch policy
   admits only `main`
 - [ ] Add `PACKAGE_SIGNING_KEY` and `PACKAGE_SIGNING_PASSPHRASE` to it
-- [ ] Call `cd-release.yml` with
-  `secrets: inherit  # nosemgrep: yaml.github-actions.security.secrets-inherit.secrets-inherit`
+- [ ] Call `cd-release.yml` with `secrets: inherit`. A repository outside
+  vergil-project cannot sign its packages yet: see
+  [vergil-project/.github#1592](https://github.com/vergil-project/.github/issues/1592)
 - [ ] Call `ci-package.yml` under a job keyed `package`. Do not add
   `package / evidence` to the **CI gates** rulesets by hand:
   `vrg-github-repo-config` requires it for a repository with a `[package]`
@@ -494,8 +509,7 @@ For the `<org>/packages` index repository itself:
 - [ ] Create an `index-signing` environment that admits only `develop`,
   holding `PACKAGE_SIGNING_KEY` and `PACKAGE_SIGNING_PASSPHRASE`
 - [ ] Set **Settings > Pages > Source** to **GitHub Actions**
-- [ ] Call `publish-index.yml` with `secrets: inherit` (same `nosemgrep`
-  comment)
+- [ ] Call `publish-index.yml` with `secrets: inherit`
 
 ### 5. Workflow files
 

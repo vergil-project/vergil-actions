@@ -1,27 +1,40 @@
 #!/usr/bin/env bash
 #
 # The per-language report-file contract of the CI `test` and `audit` evidence
-# gates and of the `quality` gate's `lint` and `typecheck` legs, and the
-# staging of one matrix leg's reports (issues #1211, #1249, #1260).
+# gates and of the `quality` gate's `lint`, `typecheck` and `build` legs, and
+# the staging of one matrix leg's reports (issues #1211, #1249, #1260, #1452).
 #
 # vrg-validate writes each gate's machine-readable reports at the workspace
 # root under fixed names. The release-time harvester (vrg-ci-evidence) refuses
 # a required gate whose artifact carries no report file, so the names staged
 # here must be the names the gate commands write, language by language:
 #
-#   language    gate       report files                  tools
-#   python      test       coverage.xml junit.xml        pytest, coverage.py
-#   python      audit      pip-audit.json licenses.json  pip-audit, pip-licenses
-#   python      lint       quality-ruff.json             ruff
-#   python      typecheck  quality-mypy.xml              mypy
-#   rust        test       coverage.xml junit.xml        cargo-llvm-cov, cargo-nextest
-#   rust        audit      cargo-deny.json               cargo-deny
-#   rust        lint       quality-clippy.json           rustfmt, clippy
-#   rust        typecheck  quality-cargo-check.json      cargo
-#   typescript  test       coverage.xml junit.xml        vitest, @vitest/coverage-v8
-#   typescript  audit      npm-audit.json licenses.json  npm audit, vrg-npm-license-gate
-#   typescript  lint       quality-eslint.json           prettier, eslint
-#   typescript  typecheck  quality-tsc.txt               tsc
+#   language    gate       report files                              tools
+#   python      test       coverage.xml junit.xml                    pytest, coverage.py
+#   python      audit      pip-audit.json licenses.json              pip-audit, pip-licenses
+#   python      lint       quality-ruff.json                         ruff
+#   python      typecheck  quality-mypy.xml quality-ty.log*          mypy, ty
+#   rust        test       coverage.xml junit.xml                    cargo-llvm-cov, cargo-nextest
+#   rust        audit      cargo-deny.json                           cargo-deny
+#   rust        lint       quality-rustfmt.log* quality-clippy.json  rustfmt, clippy
+#   rust        typecheck  quality-cargo-check.json                  cargo
+#   rust        build      quality-build.log*                        cargo
+#   typescript  test       coverage.xml junit.xml                    vitest, @vitest/coverage-v8
+#   typescript  audit      npm-audit.json licenses.json              npm audit, vrg-npm-license-gate
+#   typescript  lint       quality-prettier.log* quality-eslint.json prettier, eslint
+#   typescript  typecheck  quality-tsc.txt                           tsc
+#   typescript  build      quality-build.log*                        npm
+#
+# * A transcript: vrg-validate writes one, from vergil-tooling#4953 (released
+# in v2.1.349) on, for each gate tool that writes no report of its own (the
+# tool's version, the command, its output and its exit status). A report a
+# vergil-tooling release does not write yet is not required of a leg that ran
+# it, so stage and expect mode take the installed release (TOOLING_VERSION,
+# the setup action's `tooling-version` output) and require a transcript only
+# from v2.1.349 on, with a ::notice:: naming each one not expected; every
+# other report is required whatever the release, as before. `build` is the
+# quality gate's run-once release-build leg, which runs only when
+# vergil-tooling turns BUILD on for the language (today Rust and TypeScript).
 #
 # The Rust test gate writes junit.xml through cargo-nextest from
 # vergil-tooling#4395 on (vergil-actions#1216); a release of vergil-tooling
@@ -42,8 +55,8 @@
 # vergil-project/.github#1339), so a passing TypeScript audit leg on an earlier
 # release fails here on the missing licenses.json.
 #
-# `lint` and `typecheck` are the quality gate's per-language legs. The quality
-# gate's common and custom transcripts (quality-common.log and
+# `lint`, `typecheck` and `build` are the quality gate's per-language legs.
+# The quality gate's common and custom transcripts (quality-common.log and
 # quality-custom.log) belong to no leg's contract: ci-quality.yml stages them
 # itself.
 #
@@ -62,8 +75,8 @@
 #
 # The quality gate also serves repositories with no fleet primary language (a
 # shell or Claude plugin repository, or one that passes no language), whose
-# lint and typecheck legs write no report. For the `lint` and `typecheck`
-# gates, and in expect mode, such a language (or an empty one) is not a bad
+# lint and typecheck legs write no report. For the quality gate's legs, and in
+# expect mode, such a language (or an empty one) is not a bad
 # input: a ::notice:: says it has no report contract, nothing is staged, the
 # tools list is empty, and the quality evidence carries the common and custom
 # transcripts alone.
@@ -88,25 +101,31 @@
 #            checks them.
 #   expect — check that REPORTS_DIR (the quality evidence job's downloaded
 #            legs) holds at least one non-empty, version-suffixed copy of every
-#            lint and typecheck report the language's contract names, and fail
-#            naming each one missing. The emit action skips a file pattern that
-#            matches nothing, so this check is what makes the reports required
-#            in the quality artifact. GATE is not used.
+#            lint and typecheck report the language's contract names, and of
+#            every build report when BUILD_ENABLED is `true` (it must be `true`
+#            or `false`), and fail naming each one missing. The emit action
+#            skips a file pattern that matches nothing, so this check is what
+#            makes the reports required in the quality artifact. GATE is not
+#            used.
 #
 # A repository not bootstrapped yet (a freshly initialised one, with none of
 # its language's manifests and no sources) has its language stages skipped by
 # vrg-validate, loudly, each recorded `warn` in .vergil/vrg-validate-last.json
-# (vergil-tooling#4384), and the gate exits 0 having written no report
-# (#1294). Stage mode accepts such a leg only when the gate wrote none of its
-# reports and all of these hold: the record is of the checked-out commit, the
-# run exited 0, every stage it ran is `warn` with the gate's among them, every
-# manifest of the language is missing (vergil-tooling's strict test, repeated
-# here) and the repository has no source of the language. It then prints a
+# (vergil-tooling#4384) with a `skip` giving the reason, the language and the
+# missing manifests (vergil-tooling#5034, released in v2.1.342), and the gate
+# exits 0 having written no report (#1294). Stage mode accepts such a leg only
+# when the gate wrote none of its reports and all of these hold: the record is
+# of the checked-out commit, the run exited 0, and every stage it ran is
+# `warn`, the gate's among them, and carries a not-bootstrapped `skip` of the
+# leg's language. The record decides: vergil-tooling's manifest and source
+# tests are not repeated here, and a `warn` stage with no `skip` (a record of
+# an earlier vergil-tooling release among them) is not a skip. It then prints a
 # ::notice:: naming the leg and the reason, stages no report, and writes the
 # leg's skip record, <gate>-not-bootstrapped-<version>.json (for a quality leg
 # quality-<gate>-not-bootstrapped-<version>.json): a JSON object with
 # skipped: true, reason "not-bootstrapped", the gate, language, version, head
-# and the missing manifests. When any condition fails, each failing one is an
+# and the missing manifests, as the record gives them for the gate's stage.
+# When any condition fails, each failing one is an
 # ::error:: and the leg fails on its missing reports as before. The skip
 # record is the gate's evidence of the skip: it reaches the evidence artifact
 # with the leg's files, so the release-time harvester finds the skip recorded
@@ -118,9 +137,11 @@
 # ::notice:: naming them, so the gate's evidence.json names no tool that never
 # ran (#1406).
 #
-# Inputs (env): MODE, LANGUAGE, GATE; for stage also VERSION, GATE_OUTCOME and
-# OUT_DIR (default ci-reports); for tools, optionally REPORTS_DIR; for expect
-# REPORTS_DIR, and no GATE. Sourced
+# Inputs (env): MODE, LANGUAGE, GATE; for stage also VERSION, GATE_OUTCOME,
+# OUT_DIR (default ci-reports) and TOOLING_VERSION; for tools, optionally
+# REPORTS_DIR; for expect REPORTS_DIR, BUILD_ENABLED and TOOLING_VERSION, and
+# no GATE. TOOLING_VERSION is needed only where a gate's contract names a
+# transcript, and an empty or malformed one there fails. Sourced
 # (by tests/reports.test.sh), it defines the functions and runs nothing.
 set -euo pipefail
 
@@ -132,11 +153,17 @@ error() {
 # Any other language name is a bad input, except for the quality gate's legs.
 KNOWN_LANGUAGES="python rust go cpp typescript"
 
-# The gates of the table. `lint` and `typecheck` are the quality gate's legs.
-KNOWN_GATES="test audit lint typecheck"
+# The gates of the table. `lint`, `typecheck` and `build` are the quality
+# gate's legs.
+KNOWN_GATES="test audit lint typecheck build"
 
-# QUALITY_GATES — the gates expect mode checks, in order.
-QUALITY_GATES="lint typecheck"
+# QUALITY_GATES — the quality gate's legs, in the order expect mode checks
+# them. Expect mode checks `build` only when BUILD_ENABLED is `true`.
+QUALITY_GATES="lint typecheck build"
+
+# The first vergil-tooling release that writes the gate tools' transcripts
+# (vergil-tooling#4953).
+TRANSCRIPT_RELEASE="2.1.349"
 
 # is_known_language <language> — succeeds for a fleet primary language.
 is_known_language() {
@@ -156,7 +183,7 @@ is_quality_gate() {
 }
 
 # check_inputs <language> <gate> — fails, with an ::error::, for an unknown
-# gate, or for an unknown language on a gate other than lint and typecheck.
+# gate, or for an unknown language on a gate that is not a quality gate leg.
 check_inputs() {
   case " ${KNOWN_GATES} " in
     *" $2 "*) ;;
@@ -176,10 +203,11 @@ check_inputs() {
 has_contract() {
   case "$1/$2" in
     python/test | python/audit | python/lint | python/typecheck) return 0 ;;
-    rust/test | rust/audit | rust/lint | rust/typecheck) return 0 ;;
+    rust/test | rust/audit | rust/lint | rust/typecheck | rust/build) return 0 ;;
     typescript/test | typescript/audit | typescript/lint | typescript/typecheck)
       return 0
       ;;
+    typescript/build) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -225,16 +253,87 @@ report_files() {
     rust/audit) printf '%s\n' cargo-deny.json ;;
     typescript/audit) printf '%s\n' npm-audit.json licenses.json ;;
     python/lint) printf '%s\n' quality-ruff.json ;;
-    rust/lint) printf '%s\n' quality-clippy.json ;;
-    typescript/lint) printf '%s\n' quality-eslint.json ;;
-    python/typecheck) printf '%s\n' quality-mypy.xml ;;
+    rust/lint) printf '%s\n' quality-rustfmt.log quality-clippy.json ;;
+    typescript/lint) printf '%s\n' quality-prettier.log quality-eslint.json ;;
+    python/typecheck) printf '%s\n' quality-mypy.xml quality-ty.log ;;
     rust/typecheck) printf '%s\n' quality-cargo-check.json ;;
     typescript/typecheck) printf '%s\n' quality-tsc.txt ;;
+    rust/build | typescript/build) printf '%s\n' quality-build.log ;;
     *)
       error "internal: no report files for '$1/$2'"
       return 1
       ;;
   esac
+}
+
+# report_release <report> — the first vergil-tooling release that writes the
+# report, for a report the table's earliest supported release does not write
+# (the transcripts, marked * in the table); nothing for any other report.
+report_release() {
+  case "$1" in
+    quality-ty.log | quality-rustfmt.log | quality-prettier.log | quality-build.log)
+      printf '%s\n' "$TRANSCRIPT_RELEASE"
+      ;;
+  esac
+}
+
+# release_at_least <version> <release> — succeeds when the X.Y.Z that
+# <version> starts with is <release> or later. Both must start with X.Y.Z;
+# check_tooling_version checks <version> first.
+release_at_least() {
+  local have want i
+  [[ "$1" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+) ]] || return 1
+  have=("${BASH_REMATCH[@]:1}")
+  [[ "$2" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+) ]] || return 1
+  want=("${BASH_REMATCH[@]:1}")
+  for i in 0 1 2; do
+    if ((10#${have[i]} != 10#${want[i]})); then
+      ((10#${have[i]} > 10#${want[i]}))
+      return
+    fi
+  done
+  return 0
+}
+
+# check_tooling_version <version> <what> — fails, with an ::error::, unless
+# <version> (the installed vergil-tooling release) starts with X.Y.Z. <what>
+# names the report that needs it.
+check_tooling_version() {
+  if [ -z "$1" ]; then
+    error "TOOLING_VERSION is empty, but $2; pass the installed vergil-tooling" \
+      "version (the shared/setup/vergil action's tooling-version output)"
+    return 1
+  fi
+  if [[ ! "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+    error "TOOLING_VERSION '$1' is not an X.Y.Z vergil-tooling version"
+    return 1
+  fi
+}
+
+# required_reports <language> <gate> <tooling-version> — the gate's report
+# file names (report_files) that the installed vergil-tooling release writes,
+# one per line. A report first written by a later release (report_release) is
+# left out, with a ::notice:: on stderr naming it. Fails for a missing or
+# malformed <tooling-version> when the gate has such a report.
+required_reports() {
+  local language="$1" gate_name="$2" tooling="$3" names name release
+  names="$(report_files "$language" "$gate_name")" || return 1
+  while IFS= read -r name; do
+    release="$(report_release "$name")"
+    if [ -n "$release" ]; then
+      check_tooling_version "$tooling" \
+        "the ${language} ${gate_name} gate's ${name} is written only from vergil-tooling ${release}" ||
+        return 1
+      if ! release_at_least "$tooling" "$release"; then
+        echo "::notice title=ci/evidence/reports::the ${language} ${gate_name}" \
+          "gate's ${name} is not required: vergil-tooling ${tooling} is older" \
+          "than ${release}, the first release that writes it" \
+          "(vergil-tooling#4953)" >&2
+        continue
+      fi
+    fi
+    printf '%s\n' "$name"
+  done <<<"$names"
 }
 
 # report_tools <language> <gate> — the gate's tools JSON array, on one line.
@@ -252,15 +351,17 @@ report_tools() {
     python/test) printf '%s\n' '[{"name":"pytest"},{"name":"coverage.py"}]' ;;
     python/audit) printf '%s\n' '[{"name":"pip-audit"},{"name":"pip-licenses"}]' ;;
     python/lint) printf '%s\n' '[{"name":"ruff"}]' ;;
-    python/typecheck) printf '%s\n' '[{"name":"mypy"}]' ;;
+    python/typecheck) printf '%s\n' '[{"name":"mypy"},{"name":"ty"}]' ;;
     rust/test) printf '%s\n' '[{"name":"cargo-llvm-cov"},{"name":"cargo-nextest"}]' ;;
     rust/audit) printf '%s\n' '[{"name":"cargo-deny"}]' ;;
     rust/lint) printf '%s\n' '[{"name":"rustfmt"},{"name":"clippy"}]' ;;
     rust/typecheck) printf '%s\n' '[{"name":"cargo"}]' ;;
+    rust/build) printf '%s\n' '[{"name":"cargo"}]' ;;
     typescript/test) printf '%s\n' '[{"name":"vitest"},{"name":"@vitest/coverage-v8"}]' ;;
     typescript/audit) printf '%s\n' '[{"name":"npm audit"},{"name":"vrg-npm-license-gate"}]' ;;
     typescript/lint) printf '%s\n' '[{"name":"prettier"},{"name":"eslint"}]' ;;
     typescript/typecheck) printf '%s\n' '[{"name":"tsc"}]' ;;
+    typescript/build) printf '%s\n' '[{"name":"npm"}]' ;;
     *)
       # A contract with no tools entry would ship an empty tools list
       # silently; has_contract and this table must change together.
@@ -276,8 +377,21 @@ report_tools() {
 # (vergil-tooling's lib/validate_record.py).
 VALIDATE_RECORD=".vergil/vrg-validate-last.json"
 
-# The reason a skip record carries.
+# The reason a skip record carries, and the reason vrg-validate's record gives
+# a stage it skipped because the repository is not bootstrapped yet.
 SKIP_REASON="not-bootstrapped"
+
+# SKIP_DEF — a jq definition, `is_skip`: a record stage (the input) carries
+# the skip vrg-validate gives a stage it skipped as not bootstrapped, with
+# reason $reason, language $language and a non-empty list of missing
+# manifests (vergil-tooling#5034). $reason and $language are jq variables,
+# bound by each jq call's --arg, never shell expansions.
+# shellcheck disable=SC2016
+SKIP_DEF='def is_skip: (.skip | type) == "object" and .skip.reason == $reason
+  and .skip.language == $language
+  and (.skip.missing_manifests | type) == "array"
+  and (.skip.missing_manifests | length) > 0
+  and all(.skip.missing_manifests[]; type == "string" and length > 0);'
 
 # skip_marker_name <gate> <version> — the basename of a leg's skip record.
 # A quality leg's carries the quality- prefix, so the quality evidence job's
@@ -312,95 +426,28 @@ record_gate_status() {
   fi
 }
 
-# unbootstrapped_manifests <language> — print the language's missing
-# manifests, comma-separated, and succeed when the repository is not
-# bootstrapped for it; fail, printing nothing, when it is. The test is
-# vergil-tooling's (lib/container_cache.py, unbootstrapped_manifests, issues
-# vergil-tooling#4384 and #4624), read strictly: every manifest is missing,
-# or for TypeScript a package.json that declares no dependency and no
-# package-lock.json. A partial bootstrap is bootstrapped. Keep it in step with
-# vergil-tooling's _WARMUP_REQUIRES.
-unbootstrapped_manifests() {
-  case "$1" in
-    python)
-      if [ ! -f pyproject.toml ] && [ ! -f uv.lock ]; then
-        echo "pyproject.toml, uv.lock"
-        return 0
-      fi
-      ;;
-    rust)
-      if [ ! -f Cargo.toml ] && [ ! -f Cargo.lock ]; then
-        echo "Cargo.toml, Cargo.lock"
-        return 0
-      fi
-      ;;
-    typescript)
-      [ ! -f package-lock.json ] || return 1
-      if [ ! -f package.json ]; then
-        echo "package.json, package-lock.json"
-        return 0
-      fi
-      # A package.json that is not an object, or does not parse, declares
-      # dependencies as far as this test goes: the repo counts as bootstrapped.
-      need_jq "package.json" || return 1
-      if jq -e '. as $m | type == "object" and
-          all("dependencies", "devDependencies", "optionalDependencies",
-            "peerDependencies";
-            . as $f | ($m | if has($f) then .[$f] else {} end) == {})' \
-        package.json >/dev/null 2>&1; then
-        echo "package-lock.json"
-        return 0
-      fi
-      ;;
-  esac
-  return 1
-}
-
-# language_sources <language> — print up to three of the repository's tracked
-# or untracked, not ignored, source files of the language, the same suffixes
-# vergil-tooling counts (lib/container_cache.py, _SOURCE_SUFFIXES). Fails,
-# with an ::error::, when git cannot list the files.
-language_sources() {
-  local list path shown=0 pattern
-  case "$1" in
-    python) pattern='\.pyi?$' ;;
-    rust) pattern='\.rs$' ;;
-    typescript) pattern='\.(ts|tsx|mts|cts)$' ;;
-    *) return 0 ;;
-  esac
-  list="$(mktemp)"
-  if ! git ls-files -z --cached --others --exclude-standard >"$list"; then
-    rm -f "$list"
-    error "git cannot list the repository's files, so the not-bootstrapped" \
-      "skip cannot be checked"
-    return 1
-  fi
-  while IFS= read -r -d '' path; do
-    if [ -f "$path" ] && [[ "$path" =~ $pattern ]]; then
-      echo "$path"
-      shown=$((shown + 1))
-      [ "$shown" -lt 3 ] || break
-    fi
-  done <"$list"
-  rm -f "$list"
-}
-
 # check_not_bootstrapped <language> <gate> — succeed, printing the missing
 # manifests, only when the gate's vrg-validate run really skipped it because
-# the repository is not bootstrapped yet. Every condition must hold, and each
-# one that does not fails with an ::error:: naming it:
+# the repository is not bootstrapped yet. vrg-validate records why it skipped
+# each such stage as the stage's `skip` (vergil-tooling#5034, released in
+# v2.1.342), so the record alone decides: the manifest and source tests are
+# vergil-tooling's and are not repeated here. Every condition must hold, and
+# each one that does not fails with an ::error:: naming it:
 #
 #   - the record's head is the commit checked out (git rev-parse HEAD);
 #   - the run exited 0;
-#   - every stage of the run is `warn`, as vrg-validate records each stage it
-#     skips as not bootstrapped (no stage really ran);
-#   - every manifest of the language is missing, by the test above;
-#   - the repository has no source of the language.
+#   - every stage of the run is `warn` (no stage really ran);
+#   - every stage carries a `skip` with reason "not-bootstrapped", the leg's
+#     language and a non-empty list of missing manifests, as vrg-validate
+#     gives each stage of a run on a repository not bootstrapped yet. A
+#     `warn` stage with no `skip` is some other warning, or a record written
+#     by a vergil-tooling release before #5034, and is never taken for one.
 #
-# The caller has already found the gate's stage recorded `warn`.
+# The caller has already found the gate's stage recorded `warn`. The missing
+# manifests printed, comma-separated, are the gate's stage's.
 check_not_bootstrapped() {
-  local language="$1" gate_name="$2" head record_head exit_code ran manifests
-  local sources bad=0
+  local language="$1" gate_name="$2" head record_head exit_code ran unexplained
+  local foreign manifests bad=0
 
   if ! head="$(git rev-parse HEAD)"; then
     error "git cannot resolve HEAD, so the not-bootstrapped skip cannot be checked"
@@ -409,7 +456,17 @@ check_not_bootstrapped() {
   if ! record_head="$(jq -r '.head' "$VALIDATE_RECORD")" ||
     ! exit_code="$(jq -r '.exit_code' "$VALIDATE_RECORD")" ||
     ! ran="$(jq -r '[.stages[] | select(.status != "warn") |
-        "\(.name) (\(.status))"] | join(", ")' "$VALIDATE_RECORD")"; then
+        "\(.name) (\(.status))"] | join(", ")' "$VALIDATE_RECORD")" ||
+    ! unexplained="$(jq -r '[.stages[] | select(.status == "warn" and
+        (has("skip") | not)) | .name] | join(", ")' "$VALIDATE_RECORD")" ||
+    ! foreign="$(jq -r --arg reason "$SKIP_REASON" --arg language "$language" \
+      "${SKIP_DEF}"' [.stages[] | select(.status == "warn" and has("skip")) |
+        select(is_skip | not) | "\(.name) (\(.skip | tojson))"] |
+        join(", ")' "$VALIDATE_RECORD")" ||
+    ! manifests="$(jq -r --arg reason "$SKIP_REASON" --arg language "$language" \
+      --arg gate "$gate_name" "${SKIP_DEF}"' [.stages[] |
+        select(.name == $gate and is_skip) | .skip.missing_manifests |
+        join(", ")] | first // ""' "$VALIDATE_RECORD")"; then
     error "cannot read the vrg-validate record ${VALIDATE_RECORD}"
     return 1
   fi
@@ -429,20 +486,25 @@ check_not_bootstrapped() {
       "(${ran}), so the ${gate_name} gate was not skipped as not bootstrapped"
     bad=1
   fi
-  if ! manifests="$(unbootstrapped_manifests "$language")"; then
-    error "the ${language} repo is bootstrapped (it has its manifests), so a" \
-      "${gate_name} gate that wrote no report is not a not-bootstrapped skip"
+  if [ -n "$unexplained" ]; then
+    error "the vrg-validate record ${VALIDATE_RECORD} records stages warn with" \
+      "no skip (${unexplained}), so it does not show the ${gate_name} gate" \
+      "skipped as not bootstrapped; vergil-tooling records the skip from" \
+      "v2.1.342 on (vergil-tooling#5034)"
     bad=1
   fi
-  if ! sources="$(language_sources "$language")"; then
-    return 1
-  fi
-  if [ -n "$sources" ]; then
-    error "the repo has ${language} sources (${sources//$'\n'/, }), so a" \
-      "${gate_name} gate that wrote no report is not a not-bootstrapped skip"
+  if [ -n "$foreign" ]; then
+    error "the vrg-validate record ${VALIDATE_RECORD} records stages skipped" \
+      "other than as a ${language} repo not bootstrapped (${foreign}), so it" \
+      "does not show the ${gate_name} gate skipped as not bootstrapped"
     bad=1
   fi
   [ "$bad" -eq 0 ] || return 1
+  if [ -z "$manifests" ]; then
+    error "internal: the vrg-validate record ${VALIDATE_RECORD} gives the" \
+      "${gate_name} stage no missing manifests"
+    return 1
+  fi
   echo "$manifests"
 }
 
@@ -470,9 +532,10 @@ stage_skip() {
 }
 
 # stage_reports <language> <gate> <version> <gate-outcome> <out-dir>
+#   <tooling-version>
 stage_reports() {
   local language="$1" gate_name="$2" version="$3" outcome="$4" out_dir="$5"
-  local names name stem ext missing=() staged=0 status manifests
+  local tooling="$6" names name stem ext missing=() staged=0 status manifests
 
   check_inputs "$language" "$gate_name" || return 1
   if [ -z "$version" ]; then
@@ -489,8 +552,16 @@ stage_reports() {
     no_contract "$language" "$gate_name" "none are staged"
     return 0
   fi
-  if ! names="$(report_files "$language" "$gate_name")"; then
+  if ! names="$(required_reports "$language" "$gate_name" "$tooling")"; then
     return 1
+  fi
+  # Every report of the gate is one the installed release does not write yet
+  # (a build leg before v2.1.349): there is nothing to stage or require.
+  if [ -z "$names" ]; then
+    echo "::notice title=ci/evidence/reports::the ${language} ${gate_name}" \
+      "leg ${version} has no report vergil-tooling ${tooling} writes, so none" \
+      "is staged"
+    return 0
   fi
 
   mkdir -p "$out_dir"
@@ -614,13 +685,16 @@ skipped_tools() {
   report_tools "$language" "$gate_name"
 }
 
-# expect_reports <language> <dir> — every lint and typecheck report of the
-# language's contract is in <dir> at least once, version-suffixed
-# (<stem>-<version>.<ext>) and non-empty, unless the gate's legs were all
-# skipped as not bootstrapped (expect_skip). Fails naming each missing one.
+# expect_reports <language> <dir> <build-enabled> <tooling-version> — every
+# lint and typecheck report of the language's contract, and every build
+# report when <build-enabled> is `true`, is in <dir> at least once,
+# version-suffixed (<stem>-<version>.<ext>) and non-empty, unless the gate's
+# legs were all skipped as not bootstrapped (expect_skip). A transcript the
+# installed release <tooling-version> does not write yet is not expected
+# (required_reports). Fails naming each missing one.
 expect_reports() {
-  local language="$1" dir="$2" gate_name names name stem ext found skipped
-  local missing=()
+  local language="$1" dir="$2" build_enabled="$3" tooling="$4" gate_name names
+  local required name stem ext found skipped gates="lint typecheck" missing=()
 
   if [ -z "$dir" ]; then
     error "REPORTS_DIR is empty; pass the directory holding the legs' reports"
@@ -630,7 +704,16 @@ expect_reports() {
     error "REPORTS_DIR '${dir}' is not a directory"
     return 1
   fi
-  for gate_name in ${QUALITY_GATES}; do
+  case "$build_enabled" in
+    true) gates="${QUALITY_GATES}" ;;
+    false) ;;
+    *)
+      error "BUILD_ENABLED is '${build_enabled}', not 'true' or 'false';" \
+        "pass vrg-ci-resolve's build-enabled flag"
+      return 1
+      ;;
+  esac
+  for gate_name in ${gates}; do
     if ! has_contract "$language" "$gate_name"; then
       no_contract "$language" "$gate_name" "no report is expected"
       continue
@@ -647,6 +730,10 @@ expect_reports() {
         "${gate_name} report is expected"
       continue
     fi
+    if ! required="$(required_reports "$language" "$gate_name" "$tooling")"; then
+      return 1
+    fi
+    [ -n "$required" ] || continue
     while IFS= read -r name; do
       stem="${name%.*}"
       ext="${name##*.}"
@@ -657,7 +744,7 @@ expect_reports() {
       else
         echo "found the ${language} ${gate_name} report ${name} as ${found}"
       fi
-    done <<<"$names"
+    done <<<"$required"
   done
 
   if [ "${#missing[@]}" -eq 0 ]; then
@@ -681,7 +768,7 @@ if [ -z "${MODE:-}" ]; then
   exit 1
 fi
 # Expect mode takes no GATE. LANGUAGE may be empty only where a repository
-# with no language is served: the lint and typecheck legs, and expect mode.
+# with no language is served: the quality gate's legs, and expect mode.
 if [ "$MODE" != "expect" ] && [ -z "${GATE:-}" ]; then
   error "GATE is empty"
   exit 1
@@ -695,7 +782,7 @@ fi
 case "$MODE" in
   stage)
     stage_reports "${LANGUAGE:-}" "$GATE" "${VERSION:-}" "${GATE_OUTCOME:-}" \
-      "${OUT_DIR:-ci-reports}"
+      "${OUT_DIR:-ci-reports}" "${TOOLING_VERSION:-}"
     ;;
   tools)
     if [ -z "${GITHUB_OUTPUT:-}" ]; then
@@ -715,7 +802,8 @@ case "$MODE" in
     echo "tools: ${tools}"
     ;;
   expect)
-    expect_reports "${LANGUAGE:-}" "${REPORTS_DIR:-}"
+    expect_reports "${LANGUAGE:-}" "${REPORTS_DIR:-}" "${BUILD_ENABLED:-}" \
+      "${TOOLING_VERSION:-}"
     ;;
   *)
     error "unknown MODE '$MODE' (expected 'stage', 'tools' or 'expect')"

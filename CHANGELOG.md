@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.1.99] - 2026-11-28
+
+### Bug fixes
+
+- keep each run attempt's evidence through a re-run (#1458)
+
+### Chores
+
+- sync the managed files with the released templates (#1457)
+- sync the managed files with the released templates (#1461)
+
+### Documentation
+
+- describe the App-key secret routes as built (#1447)
+- show the automation-environment secret routes on the release and ops pages (#1448)
+- show CARGO_REGISTRY_TOKEN in the cross-org release examples (#1455)
+
+### Features
+
+- stage the vrg-validate gate tool transcripts into the quality evidence (#1456)
+
+### Refactoring
+
+- read the not-bootstrapped skip from the vrg-validate record (#1449)
+
 ## [2.1.98] - 2026-11-25
 
 ### Bug fixes
