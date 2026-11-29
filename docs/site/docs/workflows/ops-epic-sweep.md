@@ -76,7 +76,7 @@ The `epic-sweep` job runs in `ghcr.io/vergil-project/<prefix>-base:latest`:
    fails unless it prints `automation`: vergil-tooling verifies that the
    token was minted by the App the variable names before any write.
 4. Runs `vrg-epic-audit --close --window-days "$WINDOW_DAYS"` with the App
-   token as `GH_TOKEN` and `VRG_EPIC_SWEEP=1`.
+   token as `GH_TOKEN`.
 
 `vrg-epic-audit --close` runs its passes in this order:
 
@@ -100,10 +100,9 @@ can therefore mean the queue needs attention (run intake review, or work the
 planning queue), not only a broken token or an outage. The next run attaches
 the rest once the queue has room.
 
-`vrg-epic-audit --close` is otherwise a human-only action: it refuses unless
-the identity resolves to human. `VRG_EPIC_SWEEP=1` marks this scheduled run as
-the trusted automation that may close. An interactive agent session never sets
-it.
+`vrg-epic-audit --close` admits two identities: the verified automation
+identity (the App token, checked against `VRG_AUTOMATION_APP`) and a human
+outside GitHub Actions. No environment flag authorizes it.
 
 ## Permissions
 
