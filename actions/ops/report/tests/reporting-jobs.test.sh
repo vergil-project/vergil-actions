@@ -30,7 +30,8 @@
 #   * its `results` input is `${{ needs.<job>.result }}` of each of them,
 #     comma-joined, in the same order, unless the entry's optional fifth
 #     field gives the exact expression it must be instead (the cases are
-#     inactive-workflows, whose result is a job output, issue #1460, and
+#     inactive-workflows and org-inactive-workflows, whose results are job
+#     outputs, issues #1460 and #1459, and
 #     ops-epic-rollup.yml, for its superseded runs);
 #   * its first step is actions/checkout@v6 with persist-credentials: false;
 #   * the ops-report step takes app-client-id and app-private-key from
@@ -45,11 +46,13 @@
 #     with `cancel-in-progress: false`, so a pending run is only ever
 #     superseded by a newer run of the same epic, never cancelled mid-run.
 # And:
-#   * ops-github-config.yml reports branch-sweep and inactive-workflows only:
-#     github-config, trusted-authors-check and dependabot-audit are security
-#     signals and get no reporting job (spec §2.3). inactive-workflows is the
-#     one exception (issue vergil-actions#1460): a workflow disabled for
-#     inactivity is not sensitive, so its finding alone is reported;
+#   * ops-github-config.yml reports branch-sweep, inactive-workflows and
+#     org-inactive-workflows only: github-config, trusted-authors-check and
+#     dependabot-audit are security signals and get no reporting job (spec
+#     §2.3). inactive-workflows and org-inactive-workflows are the one
+#     exception (issues vergil-actions#1460 and #1459): a workflow disabled for
+#     inactivity is not sensitive, so only its finding is reported, and the
+#     org-wide check, which runs only in <owner>/.github, reports the same;
 #   * vergil-actions' own cd.yml passes secrets: inherit to its local
 #     cd-docs.yml call, which runs develop's copy at once, so the App
 #     secrets in the automation environment reach it.
@@ -81,6 +84,7 @@ epic_rollup_results="\${{ (needs.epic-rollup.result == 'cancelled' && needs.epic
 reported=(
   "ops-github-config.yml|report-branch-sweep|branch-sweep|branch-sweep"
   "ops-github-config.yml|report-inactive-workflows|inactive-workflows|inactive-workflows|\${{ needs.inactive-workflows.outputs.result || 'skipped' }}"
+  "ops-github-config.yml|report-org-inactive-workflows|org-inactive-workflows|org-inactive-workflows|\${{ needs.org-inactive-workflows.outputs.result || 'skipped' }}"
   "ops-epic-sweep.yml|report|epic-sweep|epic-sweep"
   "ops-epic-rollup.yml|report|epic-rollup|resolve-epic,epic-rollup|${epic_rollup_results}"
   "ops-upstream-refresh.yml|report|upstream-refresh|prepare,publish"
@@ -401,10 +405,22 @@ case_fixtures() {
     "ops-github-config.yml: a reporting job needs the security-signal job github-config"
   expect_caught "fixture-inactive-two-reports-caught" ops-github-config.yml \
     '.jobs.report2 = .jobs.report-inactive-workflows' \
-    "ops-github-config.yml: the ops-report steps report branch-sweep,inactive-workflows,inactive-workflows, not exactly branch-sweep,inactive-workflows"
+    "ops-github-config.yml: the ops-report steps report branch-sweep,inactive-workflows,inactive-workflows,org-inactive-workflows, not exactly branch-sweep,inactive-workflows,org-inactive-workflows"
   expect_caught "fixture-inactive-unskipped-results-caught" ops-github-config.yml \
     '(.jobs.report-inactive-workflows.steps[] | select(.uses == "./actions/ops/report")).with.results = "${{ needs.inactive-workflows.outputs.result }}"' \
     "ops-github-config.yml: report-inactive-workflows: results is not \${{ needs.inactive-workflows.outputs.result || 'skipped' }}: \${{ needs.inactive-workflows.outputs.result }}"
+  expect_caught "fixture-org-results-result-caught" ops-github-config.yml \
+    '(.jobs.report-org-inactive-workflows.steps[] | select(.uses == "./actions/ops/report")).with.results = "${{ needs.org-inactive-workflows.result }}"' \
+    "ops-github-config.yml: report-org-inactive-workflows: results is not \${{ needs.org-inactive-workflows.outputs.result || 'skipped' }}: \${{ needs.org-inactive-workflows.result }}"
+  expect_caught "fixture-org-needs-github-config-caught" ops-github-config.yml \
+    '.jobs.report-org-inactive-workflows.needs = ["org-inactive-workflows", "github-config"]' \
+    "ops-github-config.yml: a reporting job needs the security-signal job github-config"
+  expect_caught "fixture-org-unskipped-results-caught" ops-github-config.yml \
+    '(.jobs.report-org-inactive-workflows.steps[] | select(.uses == "./actions/ops/report")).with.results = "${{ needs.org-inactive-workflows.outputs.result }}"' \
+    "ops-github-config.yml: report-org-inactive-workflows: results is not \${{ needs.org-inactive-workflows.outputs.result || 'skipped' }}: \${{ needs.org-inactive-workflows.outputs.result }}"
+  expect_caught "fixture-org-dropped-from-ops-report-caught" ops-github-config.yml \
+    '.jobs.report-org-inactive-workflows.steps[] |= (select(.uses == "./actions/ops/report").with.job = "inactive-workflows")' \
+    "ops-github-config.yml: report-org-inactive-workflows: the job input is not org-inactive-workflows: inactive-workflows"
 }
 
 case_real_workflows
