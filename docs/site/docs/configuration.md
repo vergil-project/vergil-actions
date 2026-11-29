@@ -69,6 +69,7 @@ below):
 | Workflow | Job or step | Token scope |
 | -------- | ----------- | ----------- |
 | [`ops-github-config.yml`](workflows/ops-github-config.md) | `branch-sweep`, `github-config`, `dependabot-audit` | Calling repository only |
+| [`ops-github-config.yml`](workflows/ops-github-config.md#inactive-workflows) | `inactive-workflows` | Calling repository only, read-only: Administration read, Contents read, Pull requests read and Actions read |
 | [`ops-github-config.yml`](workflows/ops-github-config.md#trusted-authors-check) | `trusted-authors-check` (in `<org>/.github` only, skipped elsewhere) | Every repository the App is installed on in the org, read-only |
 | [`ops-agent-audit.yml`](workflows/ops-agent-audit.md) | `agent-audit` | Calling repository only |
 | [`ops-epic-rollup.yml`](workflows/ops-epic-rollup.md) | `epic-rollup` (from the caller's `epic-rollup.yml`) | Calling repository and the epic repository |
@@ -78,7 +79,7 @@ below):
 | [`cd-release.yml`](workflows/cd-release.md#secrets) | `release` (pushes the release tags) | Calling repository only, Contents write |
 | [`cd-release.yml`](workflows/cd-release-packages.md) | Package-index dispatch | `<org>/packages` only |
 | vergil-actions' own `cd.yml` | `release` | vergil-actions only |
-| The [`ops/report`](actions/ops-report.md) action | The reporting job of `ops-github-config.yml` (`report-branch-sweep`), `ops-epic-sweep.yml`, `ops-epic-rollup.yml`, `ops-upstream-refresh.yml`, `cd-docs.yml`, `cd-docs-refresh.yml` and `publish-index.yml` (each `report`) | Calling repository and `<org>/.github`, Issues write only |
+| The [`ops/report`](actions/ops-report.md) action | The reporting jobs of `ops-github-config.yml` (`report-branch-sweep` and `report-inactive-workflows`), `ops-epic-sweep.yml`, `ops-epic-rollup.yml`, `ops-upstream-refresh.yml`, `cd-docs.yml`, `cd-docs-refresh.yml` and `publish-index.yml` (each `report`) | Calling repository and `<org>/.github`, Issues write only |
 
 **App permissions.** Every org's automation App is configured identically,
 and this table is that configuration. Each org's App must hold exactly these
@@ -224,6 +225,7 @@ explicit `permission-*` inputs, and each job requests only what it needs:
 | `ops-github-config.yml` | `github-config` (from `develop` only) | `administration: write`, `contents: write`, `pull-requests: write`, `workflows: write`, `actions: read`, `metadata: read` (`update`; [Get a repository](https://docs.github.com/en/rest/repos/repos#get-a-repository) also returns the merge settings only with Contents read and write, and reading an environment and its deployment branch policies needs Actions read) |
 | `ops-github-config.yml` | `trusted-authors-check` (in `<org>/.github` only, skipped elsewhere; the org's whole installation, not the calling repository) | `organization-actions-variables: read`, `actions-variables: read`, `metadata: read` |
 | `ops-github-config.yml` | `dependabot-audit` | `vulnerability-alerts: read` |
+| `ops-github-config.yml` | `inactive-workflows` (read-only; the audit only reads) | `administration: read`, `contents: read`, `pull-requests: read`, `actions: read`, `metadata: read` |
 | `ops-agent-audit.yml` | `agent-audit` (from `develop` only) | `contents: write`, `pull-requests: read`, `issues: read`, `metadata: read` |
 | `ops-epic-rollup.yml` | `epic-rollup` | `issues: write` |
 | `ops-epic-sweep.yml` | `epic-sweep` | `issues: write`, `pull-requests: read`, `contents: read` |
