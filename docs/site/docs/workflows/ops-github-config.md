@@ -20,6 +20,11 @@ two reporting jobs, listed under [Jobs and check names](#jobs-and-check-names)):
   are disabled for inactivity, the one finding of the read-only configuration
   audit that is reported to the operations queue. See
   [inactive-workflows](#inactive-workflows).
+- **`org-inactive-workflows`** runs only in the org's own `.github` repository
+  and checks every non-archived repository of the org for workflows disabled
+  for inactivity, with a read-only token scoped to the org. It is the org-wide
+  copy of `inactive-workflows`, which GitHub's inactivity rule can switch off
+  in a quiet repository. See [org-inactive-workflows](#org-inactive-workflows).
 
 The jobs do not depend on each other, so one failing does not stop the
 others. Each one mints its own GitHub App token from the org's automation App
@@ -44,14 +49,15 @@ read-only permissions only.
 Both live in the calling repository's `automation` environment. Every job
 declares `environment: automation` and reads them: `branch-sweep`,
 `github-config`, `trusted-authors-check`, `dependabot-audit`,
-`inactive-workflows`, `report-branch-sweep` and `report-inactive-workflows`.
+`inactive-workflows`, `org-inactive-workflows`, `report-branch-sweep`,
+`report-inactive-workflows` and `report-org-inactive-workflows`.
 
 ## Variables
 
 | Variable | Required | Description |
 | -------- | -------- | ----------- |
 | `VRG_AUTOMATION_APP` | yes | Org-level Actions variable holding the automation App's slug (`<org>-automation`), visible to the calling repository (see [step 10 of the App setup](../configuration.md#app_client_id-and-app_private_key)). The `github-config` and `trusted-authors-check` jobs fail when it is empty |
-| `VRG_TRUSTED_AUTHORS` | yes | Org-level Actions variable holding the trusted-authors configuration, published with `vrg-trusted-authors publish` (see [VRG_TRUSTED_AUTHORS](../configuration.md#vrg_trusted_authors)). Passed to the `branch-sweep` job's [`ops/github-config/branch-sweep`](../actions/ops-github-config-branch-sweep.md) step, the `github-config` job's update step, the `dependabot-audit` job's audit step, the `inactive-workflows` job's check step and the `report-branch-sweep` and `report-inactive-workflows` jobs' `ops/report` steps, which stop when it is missing or invalid. The `trusted-authors-check` step needs none (see [trusted-authors-check](#trusted-authors-check)) |
+| `VRG_TRUSTED_AUTHORS` | yes | Org-level Actions variable holding the trusted-authors configuration, published with `vrg-trusted-authors publish` (see [VRG_TRUSTED_AUTHORS](../configuration.md#vrg_trusted_authors)). Passed to the `branch-sweep` job's [`ops/github-config/branch-sweep`](../actions/ops-github-config-branch-sweep.md) step, the `github-config` job's update step, the `dependabot-audit` job's audit step, the `inactive-workflows` job's check step and the `report-branch-sweep`, `report-inactive-workflows` and `report-org-inactive-workflows` jobs' `ops/report` steps, which stop when it is missing or invalid. The `trusted-authors-check` step needs none (see [trusted-authors-check](#trusted-authors-check)) |
 
 ## Jobs and check names
 
@@ -63,7 +69,9 @@ declares `environment: automation` and reads them: `branch-sweep`,
 | `dependabot-audit` | `<caller> / dependabot-audit` | Runs `vrg-dependabot-audit --repo <calling repo>` |
 | `inactive-workflows` | `<caller> / inactive-workflows` | Runs `vrg-github-repo-config audit --repo <calling repo>` read-only and sets its `result` output to `success` or `failure` for the inactive-workflow finding only (see [inactive-workflows](#inactive-workflows)) |
 | `report-branch-sweep` | `<caller> / report-branch-sweep` | Always, after `branch-sweep`: reports its result as `branch-sweep` to the org's operations queue through [`ops/report`](../actions/ops-report.md) |
+| `org-inactive-workflows` | `<caller> / org-inactive-workflows` | In `<org>/.github` only (skipped elsewhere): lists the org's non-archived repositories and each one's workflows, and sets its `result` output to `success` or `failure` for a workflow disabled for inactivity (see [org-inactive-workflows](#org-inactive-workflows)) |
 | `report-inactive-workflows` | `<caller> / report-inactive-workflows` | Always, after `inactive-workflows`: reports its `result` output as `inactive-workflows` to the operations queue through [`ops/report`](../actions/ops-report.md). An unset output is reported as `skipped`, so nothing is filed |
+| `report-org-inactive-workflows` | `<caller> / report-org-inactive-workflows` | Always, after `org-inactive-workflows`: reports its `result` output as `org-inactive-workflows` through [`ops/report`](../actions/ops-report.md), with the same rules as `report-inactive-workflows`. Elsewhere `org-inactive-workflows` is skipped, so this reports nothing |
 
 `github-config`, `trusted-authors-check` and `dependabot-audit` get no
 reporting job: their failures are security signals, which never go to a
@@ -72,7 +80,10 @@ public ops issue (epic
 spec §2.3). The one exception is the `inactive-workflows` finding, reported
 by `report-inactive-workflows`: a workflow disabled for inactivity is not
 sensitive, so that finding alone goes to the operations queue (see
-[inactive-workflows](#inactive-workflows)).
+[inactive-workflows](#inactive-workflows)). The org-wide copy of that finding,
+from `org-inactive-workflows`, goes the same way through
+`report-org-inactive-workflows` (see
+[org-inactive-workflows](#org-inactive-workflows)).
 
 ## Behavior
 
@@ -87,7 +98,8 @@ the same pattern:
 2. Checks out the repository and installs vergil-tooling.
 3. Runs its command with the App token as `GH_TOKEN`.
 
-`branch-sweep`, `dependabot-audit` and `inactive-workflows` check the token
+`branch-sweep`, `dependabot-audit`, `inactive-workflows` and
+`org-inactive-workflows` check the token
 before they use it: a step between the install and the command runs
 `vrg-whoami --mode` with the App token and `VRG_AUTOMATION_APP`, and fails
 unless it prints `automation`. vergil-tooling then verifies that the token was
@@ -111,6 +123,7 @@ is set, and its checkout pins `ref: develop` (see
 | `trusted-authors-check` | `organization-actions-variables: read`, `actions-variables: read`, `metadata: read` (organization and repository **Variables: Read**), for the org's whole installation (`owner: ${{ github.repository_owner }}`) | Read the org variables and every repository's variables. `actions/create-github-app-token` declares no input for either Variables permission, but it turns every `permission-*` input into a token permission; `.github/actionlint.yaml` ignores exactly these two inputs |
 | `dependabot-audit` | `vulnerability-alerts: read` only (**Dependabot alerts: Read**) | List the repository's open Dependabot alerts |
 | `inactive-workflows` | `administration: read`, `contents: read`, `pull-requests: read`, `actions: read`, `metadata: read`, all read-only | `vrg-github-repo-config audit` reads the repository's settings, rulesets, environments and workflow list, and never writes. Being read-only, the job needs no develop-only check, unlike `github-config` |
+| `org-inactive-workflows` | `actions: read`, `metadata: read`, both read-only, for the org's whole installation (`owner: ${{ github.repository_owner }}`, no `repositories` input) | List the org's repositories, excluding archived ones, and each repository's workflows. Nothing is written. The token reaches no other scope: no Administration, Contents or Pull requests permission |
 
 The org's automation App holds more than any one job requests, Administration
 write included (see
@@ -314,6 +327,51 @@ The audit's stdout holds every drift finding, so the job never prints it. An
 unset `result` turns only this run red. `github-config` stays unreported: its
 failures, like those of `trusted-authors-check` and `dependabot-audit`, are
 security signals.
+
+### org-inactive-workflows
+
+The per-repository `inactive-workflows` job cannot see a quiet repository's
+disabled workflows. GitHub disables every scheduled workflow in a repository
+after 60 days without activity, Ops included, so the audit that job runs is
+switched off by the very condition it looks for. `org-inactive-workflows`
+covers the whole org from one place, in the same way as
+[trusted-authors-check](#trusted-authors-check): its `if:` is
+`github.repository == format('{0}/.github', github.repository_owner)`, so it
+runs only in the org's own `.github` repository and is skipped everywhere else.
+It is the org-wide copy of [inactive-workflows](#inactive-workflows), made in
+issue [vergil-actions#1459](https://github.com/vergil-project/vergil-actions/issues/1459).
+
+The job lists the org's repositories with `gh api` and excludes the archived
+ones. For each remaining repository it lists the workflows whose state is
+`disabled_inactivity`. The token is an App token scoped to the whole
+installation (`owner: ${{ github.repository_owner }}`, no `repositories`
+input), with `actions: read` and `metadata: read` and nothing else. The job
+writes nothing. Each gh call is checked: a failure, or an empty repository
+list, fails the step.
+
+The job's output `result` is the only thing the reporting job,
+`report-org-inactive-workflows`, sees, and it has the same contract as
+`inactive-workflows`:
+
+| `result` | When | What is reported |
+| -------- | ---- | ---------------- |
+| `failure` | A workflow in the org is disabled for inactivity. The job prints one warning per workflow | An ops issue for `org-inactive-workflows`, opened or commented on. The run itself stays green |
+| `success` | No workflow in the org is disabled for inactivity | Recorded as a green run |
+| unset | Any failure: the repository list could not be read or is empty, one repository's workflow listing failed, or a step could not run | Skipped, so nothing is filed |
+
+The warning names a workflow only in a public repository, as
+`<owner>/<repo> <path> is disabled for inactivity; re-enable it with gh workflow enable`.
+A workflow in a private (or internal) repository gets the generic warning
+`a workflow in a private repository is disabled for inactivity`, with no
+repository name and no path. Logs and the ops issue are public, so a private
+repository's name never reaches them. The job never prints gh's raw output:
+its stderr is captured and dropped, so an error cannot name a private
+repository either. An unset `result` turns only this run red.
+
+The one repository this job cannot cover is `<owner>/.github` itself. If its
+own workflows are disabled for inactivity, the job is switched off too, since
+it runs there. The repository's `epic-sweep` workflow keeps it active in
+practice.
 
 ## Permissions
 
