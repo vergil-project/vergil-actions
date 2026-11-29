@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.1.100] - 2026-11-29
+
+### Features
+
+- pass VRG_AUTOMATION_APP to the reconcile step (#1466)
+
 ## [2.1.99] - 2026-11-28
 
 ### Bug fixes
