@@ -27,12 +27,98 @@ permissions:
   contents: read
 
 jobs:
-  epic-rollup:
-    name: epic-rollup
+  # Resolves the task's parent epic, so that epic-rollup can coalesce the
+  # runs of one epic into its concurrency group. It mints the same App token
+  # as epic-rollup, with read-only issues, and verifies it the same way.
+  resolve-epic:
+    name: resolve-epic
     runs-on: ubuntu-24.04
     environment: automation
     container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+    outputs:
+      epic: ${{ steps.resolve.outputs.epic }}
     steps:
+      - name: Generate app token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: |
+            ${{ github.event.repository.name }}
+            ${{ inputs.epic-repo }}
+          # The job only reads the task and its parent epic: Issues read only.
+          permission-issues: read
+
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Install vergil-tooling
+        uses: ./actions/shared/setup/vergil
+
+      # Before the first use of the token, as in epic-rollup. The step holds
+      # the token, so it may carry VRG_AUTOMATION_APP (automation-env.test.sh).
+      - name: Verify the token is the automation App
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          VRG_AUTOMATION_APP: ${{ vars.VRG_AUTOMATION_APP }}
+        run: |
+          set -euo pipefail
+          mode="$(vrg-whoami --mode)"
+          if [ "${mode}" != "automation" ]; then
+            echo "::error::the App token did not verify as the automation App: vrg-whoami --mode printed ${mode}"
+            exit 1
+          fi
+
+      # A task with no parent epic leaves the epic output empty, and epic-rollup
+      # is then skipped. A failed lookup fails this step: nothing is skipped
+      # silently.
+      - name: Resolve parent epic
+        id: resolve
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          VRG_TRUSTED_AUTHORS: ${{ vars.VRG_TRUSTED_AUTHORS }}
+          TASK: ${{ github.repository }}#${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          json="$(vrg-epic-parent --json "${TASK}")"
+          epic="$(jq -r 'if has("epic") and ((.epic == null) or ((.epic | type) == "string"))
+            then (.epic // "")
+            else error("vrg-epic-parent printed no epic string") end' <<<"${json}")"
+          echo "parent epic of ${TASK}: ${epic:-<none>}"
+          echo "epic=${epic}" >>"${GITHUB_OUTPUT}"
+
+  # Runs one full rollup per parent epic at a time (epic vergil-project/
+  # vergil-actions#1462). The concurrency group keeps every running rollup of
+  # the epic to completion; GitHub keeps one pending run per group and cancels
+  # the older pending one. That cancelled run is superseded, not dropped: the
+  # newer run rolls up the whole epic, so every task closed before it is
+  # covered. The group is per caller repository, because the groups of
+  # different repos are separate.
+  epic-rollup:
+    name: epic-rollup
+    needs: resolve-epic
+    if: needs.resolve-epic.outputs.epic != ''
+    concurrency:
+      group: rollup-${{ needs.resolve-epic.outputs.epic }}
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    environment: automation
+    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+    outputs:
+      # Set by the first step of a job that started. A job superseded while
+      # pending never starts, so it has no started output: report reads that
+      # as superseded.
+      started: ${{ steps.started.outputs.started }}
+    steps:
+      - name: Mark the job started
+        id: started
+        shell: bash
+        run: echo "started=true" >>"${GITHUB_OUTPUT}"
+
       - name: Generate app token
         id: app-token
         uses: actions/create-github-app-token@v3
@@ -77,17 +163,21 @@ jobs:
           VRG_TRUSTED_AUTHORS: ${{ vars.VRG_TRUSTED_AUTHORS }}
         run: vrg-epic-rollup --task "${{ github.repository }}#${{ github.event.issue.number }}"
 
-  # Reports epic-rollup's result to the org's operations queue (epic
+  # Reports the results to the org's operations queue (epic
   # vergil-project/.github#1494, spec §5.3).
   # The checkout comes first: setting up Vergil reads the workspace's
   # vergil.toml, and the local ./actions/ ref resolves against it. The action
   # mints its own issues-only App token, only on refs/heads/develop, so this
   # job's GITHUB_TOKEN stays read-only. No concurrency group: GitHub keeps one
   # pending run per group and cancels the older, which would drop a report.
+  # epic-rollup has one on purpose, so a rollup cancelled while pending is
+  # superseded by a newer run of its epic, which rolls the whole epic up.
+  # Such a run reports nothing: both results are skipped. Any other result
+  # is reported as it is.
   # actions/ops/report/tests/reporting-jobs.test.sh guards this layout.
   report:
     name: report
-    needs: epic-rollup
+    needs: [resolve-epic, epic-rollup]
     if: always()
     runs-on: ubuntu-24.04
     environment: automation
@@ -107,6 +197,6 @@ jobs:
           VRG_TRUSTED_AUTHORS: ${{ vars.VRG_TRUSTED_AUTHORS }}
         with:
           job: epic-rollup
-          results: ${{ needs.epic-rollup.result }}
+          results: ${{ (needs.epic-rollup.result == 'cancelled' && needs.epic-rollup.outputs.started != 'true') && 'skipped' || needs.resolve-epic.result }},${{ (needs.epic-rollup.result == 'cancelled' && needs.epic-rollup.outputs.started != 'true') && 'skipped' || needs.epic-rollup.result }}
           app-client-id: ${{ secrets.APP_CLIENT_ID }}
           app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
