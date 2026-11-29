@@ -19,6 +19,10 @@ name: Smoke - ops/report
 #   * inactive-workflows.test.sh (issue #1460): the inactive-workflows job
 #     reads only the inactive-workflow finding of the read-only audit, and
 #     its result is the only thing the reporting job files;
+#   * org-inactive-workflows.test.sh (issue #1459): the org-wide copy, run
+#     only in the org's .github repository with an owner-scoped read-only
+#     token, names a workflow only in a public repository, and its result is
+#     the only thing its reporting job files;
 #   * ops-report-skipped.test.sh: upstream-refresh reports both prepare's
 #     and publish's results, unfiltered, so all-skipped reports nothing;
 #   * release-push-skip.test.sh: cd-docs.yml reports no release push;
@@ -76,6 +80,9 @@ jobs:
       - name: Run inactive-workflows harness
         shell: bash
         run: bash actions/ops/github-config/tests/inactive-workflows.test.sh
+      - name: Run org-inactive-workflows harness
+        shell: bash
+        run: bash actions/ops/github-config/tests/org-inactive-workflows.test.sh
       - name: Run skipped results harness
         shell: bash
         run: bash actions/ops/report/tests/ops-report-skipped.test.sh

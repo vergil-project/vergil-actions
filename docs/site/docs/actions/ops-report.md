@@ -30,6 +30,7 @@ name:
 |---|---|---|---|
 | [`ops-github-config.yml`](../workflows/ops-github-config.md) | `report-branch-sweep` | `branch-sweep` | `branch-sweep` |
 | [`ops-github-config.yml`](../workflows/ops-github-config.md#inactive-workflows) | `report-inactive-workflows` | `inactive-workflows` | `inactive-workflows` |
+| [`ops-github-config.yml`](../workflows/ops-github-config.md#org-inactive-workflows) | `report-org-inactive-workflows` | `org-inactive-workflows` | `org-inactive-workflows` |
 | [`ops-epic-sweep.yml`](../workflows/ops-epic-sweep.md) | `report` | `epic-sweep` | `epic-sweep` |
 | [`ops-epic-rollup.yml`](../workflows/ops-epic-rollup.md) | `report` | `epic-rollup` | `epic-rollup` |
 | [`ops-upstream-refresh.yml`](../workflows/ops-upstream-refresh.md) | `report` | `upstream-refresh` | `prepare`, `publish` |
@@ -43,6 +44,10 @@ exception is the `inactive-workflows` finding: a workflow disabled for
 inactivity is not sensitive, so `report-inactive-workflows` reports only that
 job's `result` output, and an unset output is reported as `skipped` (see
 [inactive-workflows](../workflows/ops-github-config.md#inactive-workflows)).
+`report-org-inactive-workflows` is the same exception for the org-wide check,
+`org-inactive-workflows`, which runs only in the org's `.github` repository.
+Elsewhere its output is unset, so it reports `skipped`, and nothing is filed
+(see [org-inactive-workflows](../workflows/ops-github-config.md#org-inactive-workflows)).
 `cd-docs.yml`'s job also stays off when its caller passes `report: false`
 (`cd-docs-refresh.yml` does, and reports the run itself as `docs-refresh`)
 and for a release push: a push to `main`, or a `develop` push whose head

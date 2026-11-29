@@ -83,6 +83,7 @@ verified_jobs=(
   'ops-github-config.yml|branch-sweep'
   'ops-github-config.yml|dependabot-audit'
   'ops-github-config.yml|inactive-workflows'
+  'ops-github-config.yml|org-inactive-workflows'
   'ops-epic-sweep.yml|epic-sweep'
   'ops-epic-rollup.yml|resolve-epic'
   'ops-epic-rollup.yml|epic-rollup'
