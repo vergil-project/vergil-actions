@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.1.101] - 2026-11-29
+
+### Bug fixes
+
+- retire the VRG_EPIC_SWEEP flag (#1470)
+
 ## [2.1.100] - 2026-11-29
 
 ### Features
