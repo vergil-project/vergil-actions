@@ -144,13 +144,13 @@ violations() {
   fi
   idx="$(yq -r "${job}.steps | to_entries | .[] | select(.value.id == \"check\") | .key" "$wf")"
   run="$(yq -r "${job}.steps[${idx}].run // \"\"" "$wf")"
-  if ! grep -qF 'orgs/${ORG}/repos' <<<"$run"; then
+  if ! grep -qF "orgs/\${ORG}/repos" <<<"$run"; then
     printf 'the check step does not list the repositories of the org\n'
   fi
   if ! grep -qF 'select(.archived|not)' <<<"$run"; then
     printf 'the check step does not exclude archived repositories\n'
   fi
-  if ! grep -qF 'repos/${full_name}/actions/workflows' <<<"$run"; then
+  if ! grep -qF "repos/\${full_name}/actions/workflows" <<<"$run"; then
     printf 'the check step does not list each repository'\''s workflows\n'
   fi
   if ! grep -qF 'select(.state == "disabled_inactivity")' <<<"$run"; then
