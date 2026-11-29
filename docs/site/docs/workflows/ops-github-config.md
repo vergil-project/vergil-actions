@@ -1,7 +1,8 @@
 # ops-github-config
 
 Nightly per-repository ops checks. Every managed repository's `ops.yml` calls
-this workflow on a schedule, and it runs four independent jobs:
+this workflow on a schedule, and it runs five independent check jobs (and
+two reporting jobs, listed under [Jobs and check names](#jobs-and-check-names)):
 
 - **`branch-sweep`** deletes the calling repository's branches whose
   pull-request work is finished.
@@ -15,6 +16,10 @@ this workflow on a schedule, and it runs four independent jobs:
   skipped in every other calling repository.
 - **`dependabot-audit`** fails when the calling repository has any open
   Dependabot alert, at any severity.
+- **`inactive-workflows`** reports the calling repository's workflows that
+  are disabled for inactivity, the one finding of the read-only configuration
+  audit that is reported to the operations queue. See
+  [inactive-workflows](#inactive-workflows).
 
 The jobs do not depend on each other, so one failing does not stop the
 others. Each one mints its own GitHub App token from the org's automation App
@@ -38,15 +43,15 @@ read-only permissions only.
 
 Both live in the calling repository's `automation` environment. Every job
 declares `environment: automation` and reads them: `branch-sweep`,
-`github-config`, `trusted-authors-check`, `dependabot-audit` and
-`report-branch-sweep`.
+`github-config`, `trusted-authors-check`, `dependabot-audit`,
+`inactive-workflows`, `report-branch-sweep` and `report-inactive-workflows`.
 
 ## Variables
 
 | Variable | Required | Description |
 | -------- | -------- | ----------- |
 | `VRG_AUTOMATION_APP` | yes | Org-level Actions variable holding the automation App's slug (`<org>-automation`), visible to the calling repository (see [step 10 of the App setup](../configuration.md#app_client_id-and-app_private_key)). The `github-config` and `trusted-authors-check` jobs fail when it is empty |
-| `VRG_TRUSTED_AUTHORS` | yes | Org-level Actions variable holding the trusted-authors configuration, published with `vrg-trusted-authors publish` (see [VRG_TRUSTED_AUTHORS](../configuration.md#vrg_trusted_authors)). Passed to the `branch-sweep` job's [`ops/github-config/branch-sweep`](../actions/ops-github-config-branch-sweep.md) step, the `github-config` job's update step, the `dependabot-audit` job's audit step and the `report-branch-sweep` job's `ops/report` step, which stop when it is missing or invalid. The `trusted-authors-check` step needs none (see [trusted-authors-check](#trusted-authors-check)) |
+| `VRG_TRUSTED_AUTHORS` | yes | Org-level Actions variable holding the trusted-authors configuration, published with `vrg-trusted-authors publish` (see [VRG_TRUSTED_AUTHORS](../configuration.md#vrg_trusted_authors)). Passed to the `branch-sweep` job's [`ops/github-config/branch-sweep`](../actions/ops-github-config-branch-sweep.md) step, the `github-config` job's update step, the `dependabot-audit` job's audit step, the `inactive-workflows` job's check step and the `report-branch-sweep` and `report-inactive-workflows` jobs' `ops/report` steps, which stop when it is missing or invalid. The `trusted-authors-check` step needs none (see [trusted-authors-check](#trusted-authors-check)) |
 
 ## Jobs and check names
 
@@ -56,13 +61,18 @@ declares `environment: automation` and reads them: `branch-sweep`,
 | `github-config` | `<caller> / github-config` | From `develop` only: runs `vrg-github-repo-config update --repo <calling repo>` as the automation App |
 | `trusted-authors-check` | `<caller> / trusted-authors-check` | In `<org>/.github` only (skipped elsewhere): runs `vrg-trusted-authors check --org <calling repo's owner>` as the automation App and uploads the `trusted-authors-values` artifact |
 | `dependabot-audit` | `<caller> / dependabot-audit` | Runs `vrg-dependabot-audit --repo <calling repo>` |
+| `inactive-workflows` | `<caller> / inactive-workflows` | Runs `vrg-github-repo-config audit --repo <calling repo>` read-only and sets its `result` output to `success` or `failure` for the inactive-workflow finding only (see [inactive-workflows](#inactive-workflows)) |
 | `report-branch-sweep` | `<caller> / report-branch-sweep` | Always, after `branch-sweep`: reports its result as `branch-sweep` to the org's operations queue through [`ops/report`](../actions/ops-report.md) |
+| `report-inactive-workflows` | `<caller> / report-inactive-workflows` | Always, after `inactive-workflows`: reports its `result` output as `inactive-workflows` to the operations queue through [`ops/report`](../actions/ops-report.md). An unset output is reported as `skipped`, so nothing is filed |
 
 `github-config`, `trusted-authors-check` and `dependabot-audit` get no
 reporting job: their failures are security signals, which never go to a
 public ops issue (epic
 [vergil-project/.github#1494](https://github.com/vergil-project/.github/issues/1494),
-spec §2.3).
+spec §2.3). The one exception is the `inactive-workflows` finding, reported
+by `report-inactive-workflows`: a workflow disabled for inactivity is not
+sensitive, so that finding alone goes to the operations queue (see
+[inactive-workflows](#inactive-workflows)).
 
 ## Behavior
 
@@ -77,11 +87,12 @@ the same pattern:
 2. Checks out the repository and installs vergil-tooling.
 3. Runs its command with the App token as `GH_TOKEN`.
 
-`branch-sweep` and `dependabot-audit` check the token before they use it:
-a step between the install and the command runs `vrg-whoami --mode` with the
-App token and `VRG_AUTOMATION_APP`, and fails unless it prints `automation`.
-vergil-tooling then verifies that the token was minted by the App the
-variable names, and an empty variable fails the step too. `github-config` and
+`branch-sweep`, `dependabot-audit` and `inactive-workflows` check the token
+before they use it: a step between the install and the command runs
+`vrg-whoami --mode` with the App token and `VRG_AUTOMATION_APP`, and fails
+unless it prints `automation`. vergil-tooling then verifies that the token was
+minted by the App the variable names, and an empty variable fails the step too.
+`github-config` and
 `trusted-authors-check` set `VRG_AUTOMATION_APP` on their command's step
 instead, whose command makes the same check (below).
 `actions/ops/report/tests/app-identity.test.sh` guards the order.
@@ -99,6 +110,7 @@ is set, and its checkout pins `ref: develop` (see
 | `github-config` | `administration: write`, `contents: write`, `pull-requests: write`, `workflows: write`, `actions: read`, `metadata: read` | `update` reads and converges repository settings, branch protection, rulesets (GitHub returns a ruleset's `bypass_actors` only to a caller that can edit it), Actions permissions and whether vulnerability alerts are enabled (Administration). It pushes the sync branch, and GitHub returns a repository's merge settings only to a token with Contents read and write (see [Get a repository](https://docs.github.com/en/rest/repos/repos#get-a-repository)) (Contents). It opens the sync PR, closes an earlier one and turns on auto-merge (Pull requests), and a sync PR can change files under `.github/workflows/` (Workflows). It reads the `automation` environment and its deployment branch policies, which GitHub serves only to a token with Actions read (Actions). It makes no Issues call. Minted only after the job has checked that it runs from `develop` and that `VRG_AUTOMATION_APP` is set |
 | `trusted-authors-check` | `organization-actions-variables: read`, `actions-variables: read`, `metadata: read` (organization and repository **Variables: Read**), for the org's whole installation (`owner: ${{ github.repository_owner }}`) | Read the org variables and every repository's variables. `actions/create-github-app-token` declares no input for either Variables permission, but it turns every `permission-*` input into a token permission; `.github/actionlint.yaml` ignores exactly these two inputs |
 | `dependabot-audit` | `vulnerability-alerts: read` only (**Dependabot alerts: Read**) | List the repository's open Dependabot alerts |
+| `inactive-workflows` | `administration: read`, `contents: read`, `pull-requests: read`, `actions: read`, `metadata: read`, all read-only | `vrg-github-repo-config audit` reads the repository's settings, rulesets, environments and workflow list, and never writes. Being read-only, the job needs no develop-only check, unlike `github-config` |
 
 The org's automation App holds more than any one job requests, Administration
 write included (see
@@ -277,6 +289,31 @@ a world-readable log never names a vulnerable package.
 
 For the command's full reference, see vergil-tooling's
 [Dependabot Alert Audit](https://vergil-project.github.io/vergil-tooling/latest/reference/dependabot-audit/).
+
+### inactive-workflows
+
+A workflow disabled for inactivity is not sensitive, so this job is the one
+place where a finding of the configuration audit reaches the operations queue.
+It is the one narrow exception to spec §2.3 of epic
+[vergil-project/.github#1494](https://github.com/vergil-project/.github/issues/1494),
+made in issue [vergil-actions#1460](https://github.com/vergil-project/vergil-actions/issues/1460).
+The job runs `vrg-github-repo-config audit --repo "${{ github.repository }}"`
+with a read-only App token. The finding it acts on is the
+`inactive_workflows.<path>` drift that vergil-project/vergil-tooling#5226 added.
+
+The job's output `result` is the only thing the reporting job,
+`report-inactive-workflows`, sees:
+
+| `result` | When | What is reported |
+| -------- | ---- | ---------------- |
+| `failure` | The audit reports a workflow disabled for inactivity, whatever else it reports. The job prints one warning per workflow, `workflow <path> is disabled for inactivity; re-enable it with gh workflow enable`, and nothing else from the audit | An ops issue for `inactive-workflows`, opened or commented on. The run itself stays green |
+| `success` | The audit reports no workflow disabled for inactivity: it is clean, or has only other drift. That drift is `github-config`'s business, so it is never printed here and never reported | Recorded as a green run |
+| unset | Any other failure: the audit could not run (exit other than 0 or 1), the workflow listing was not read, or the audit printed a finding with exit 0 | Skipped, so nothing is filed |
+
+The audit's stdout holds every drift finding, so the job never prints it. An
+unset `result` turns only this run red. `github-config` stays unreported: its
+failures, like those of `trusted-authors-check` and `dependabot-audit`, are
+security signals.
 
 ## Permissions
 

@@ -28,16 +28,20 @@
 #   * its `needs` names every GitHub job of the name, in order, and, in a
 #     workflow reporting one name, every job of the workflow but itself;
 #   * its `results` input is `${{ needs.<job>.result }}` of each of them,
-#     comma-joined, in the same order;
+#     comma-joined, in the same order, unless the entry's optional fifth
+#     field gives the exact expression it must be instead (the one case is
+#     inactive-workflows, whose result is a job output, issue #1460);
 #   * its first step is actions/checkout@v6 with persist-credentials: false;
 #   * the ops-report step takes app-client-id and app-private-key from
 #     secrets.APP_CLIENT_ID and secrets.APP_PRIVATE_KEY, and sets
 #     VRG_AUTOMATION_APP and VRG_TRUSTED_AUTHORS from vars in its own env;
 #   * the job has no concurrency group and `permissions: contents: read`.
 # And:
-#   * ops-github-config.yml reports branch-sweep only: github-config,
-#     trusted-authors-check and dependabot-audit are security signals and
-#     get no reporting job (spec §2.3);
+#   * ops-github-config.yml reports branch-sweep and inactive-workflows only:
+#     github-config, trusted-authors-check and dependabot-audit are security
+#     signals and get no reporting job (spec §2.3). inactive-workflows is the
+#     one exception (issue vergil-actions#1460): a workflow disabled for
+#     inactivity is not sensitive, so its finding alone is reported;
 #   * vergil-actions' own cd.yml passes secrets: inherit to its local
 #     cd-docs.yml call, which runs develop's copy at once, so the App
 #     secrets in the automation environment reach it.
@@ -58,9 +62,12 @@ if [ ! -d "$workflows" ]; then
   exit 1
 fi
 
-# workflow|reporting job|stable name|the GitHub jobs of that name
+# workflow|reporting job|stable name|the GitHub jobs of that name|the results
+# expression, optional: the default is ${{ needs.<job>.result }} of each job.
+# The results expression is the last field, so it may hold a `|`.
 reported=(
   "ops-github-config.yml|report-branch-sweep|branch-sweep|branch-sweep"
+  "ops-github-config.yml|report-inactive-workflows|inactive-workflows|inactive-workflows|\${{ needs.inactive-workflows.outputs.result || 'skipped' }}"
   "ops-epic-sweep.yml|report|epic-sweep|epic-sweep"
   "ops-epic-rollup.yml|report|epic-rollup|epic-rollup"
   "ops-upstream-refresh.yml|report|upstream-refresh|prepare,publish"
@@ -86,10 +93,10 @@ pass_case() {
   pass=$((pass + 1))
 }
 
-# job_violations <workflow file> <job> <stable name> <needs, comma list> —
-# print one line per rule the reporting job breaks.
+# job_violations <workflow file> <job> <stable name> <needs, comma list>
+# [results expression] — print one line per rule the reporting job breaks.
 job_violations() {
-  local wf="$1" job="$2" name="$3" want_needs="$4" sel cond needs others
+  local wf="$1" job="$2" name="$3" want_needs="$4" override="${5:-}" sel cond needs others
   local count step results want_results value n
   sel=".jobs.\"${job}\""
   if [ "$(yq -r "(.jobs // {}) | has(\"${job}\")" "$wf")" != "true" ]; then
@@ -122,9 +129,13 @@ job_violations() {
     printf '%s: the job input is not %s: %s\n' "$job" "$name" "$value"
   fi
   want_results=""
-  for n in ${want_needs//,/ }; do
-    want_results+="${want_results:+,}\${{ needs.${n}.result }}"
-  done
+  if [ -n "$override" ]; then
+    want_results="$override"
+  else
+    for n in ${want_needs//,/ }; do
+      want_results+="${want_results:+,}\${{ needs.${n}.result }}"
+    done
+  fi
   results="$(yq -r "${step} | .with.results // \"<unset>\"" "$wf")"
   if [ "$results" != "$want_results" ]; then
     printf '%s: results is not %s: %s\n' "$job" "$want_results" "$results"
@@ -210,16 +221,16 @@ cd_violations() {
 # all_violations <workflow dir> — every rule above, on the workflows in
 # <workflow dir>.
 all_violations() {
-  local dir="$1" entry wf job name needs file names
+  local dir="$1" entry wf job name needs results file names
   declare -A by_file=()
   for entry in "${reported[@]}"; do
-    IFS='|' read -r wf job name needs <<<"$entry"
+    IFS='|' read -r wf job name needs results <<<"$entry"
     file="${dir}/${wf}"
     if [ ! -f "$file" ]; then
       printf 'missing %s\n' "$wf"
       continue
     fi
-    job_violations "$file" "$job" "$name" "$needs" | sed "s|^|${wf}: |"
+    job_violations "$file" "$job" "$name" "$needs" "$results" | sed "s|^|${wf}: |"
     by_file[$wf]+="${by_file[$wf]:+,}${name}"
   done
   for wf in "${!by_file[@]}"; do
@@ -315,6 +326,18 @@ case_fixtures() {
   expect_caught "fixture-cd-explicit-map-caught" cd.yml \
     '.jobs.docs.secrets = {"APP_CLIENT_ID": "${{ secrets.APP_CLIENT_ID }}", "APP_PRIVATE_KEY": "${{ secrets.APP_PRIVATE_KEY }}"}' \
     "cd.yml: docs: does not pass secrets: inherit: <unset>"
+  expect_caught "fixture-inactive-results-result-caught" ops-github-config.yml \
+    '(.jobs.report-inactive-workflows.steps[] | select(.uses == "./actions/ops/report")).with.results = "${{ needs.inactive-workflows.result }}"' \
+    "ops-github-config.yml: report-inactive-workflows: results is not \${{ needs.inactive-workflows.outputs.result || 'skipped' }}: \${{ needs.inactive-workflows.result }}"
+  expect_caught "fixture-inactive-needs-github-config-caught" ops-github-config.yml \
+    '.jobs.report-inactive-workflows.needs = ["inactive-workflows", "github-config"]' \
+    "ops-github-config.yml: a reporting job needs the security-signal job github-config"
+  expect_caught "fixture-inactive-two-reports-caught" ops-github-config.yml \
+    '.jobs.report2 = .jobs.report-inactive-workflows' \
+    "ops-github-config.yml: the ops-report steps report branch-sweep,inactive-workflows,inactive-workflows, not exactly branch-sweep,inactive-workflows"
+  expect_caught "fixture-inactive-unskipped-results-caught" ops-github-config.yml \
+    '(.jobs.report-inactive-workflows.steps[] | select(.uses == "./actions/ops/report")).with.results = "${{ needs.inactive-workflows.outputs.result }}"' \
+    "ops-github-config.yml: report-inactive-workflows: results is not \${{ needs.inactive-workflows.outputs.result || 'skipped' }}: \${{ needs.inactive-workflows.outputs.result }}"
 }
 
 case_real_workflows
