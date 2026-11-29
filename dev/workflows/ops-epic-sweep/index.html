@@ -8483,7 +8483,7 @@ user agent syncs advisory states with <code>vrg-security-record sync</code>.</p>
    fails unless it prints <code>automation</code>: vergil-tooling verifies that the
    token was minted by the App the variable names before any write.</li>
 <li>Runs <code>vrg-epic-audit --close --window-days "$WINDOW_DAYS"</code> with the App
-   token as <code>GH_TOKEN</code> and <code>VRG_EPIC_SWEEP=1</code>.</li>
+   token as <code>GH_TOKEN</code>.</li>
 </ol>
 <p><code>vrg-epic-audit --close</code> runs its passes in this order:</p>
 <ol>
@@ -8504,10 +8504,9 @@ prints every issue it did not link and exits 1, so the run fails. A failed run
 can therefore mean the queue needs attention (run intake review, or work the
 planning queue), not only a broken token or an outage. The next run attaches
 the rest once the queue has room.</p>
-<p><code>vrg-epic-audit --close</code> is otherwise a human-only action: it refuses unless
-the identity resolves to human. <code>VRG_EPIC_SWEEP=1</code> marks this scheduled run as
-the trusted automation that may close. An interactive agent session never sets
-it.</p>
+<p><code>vrg-epic-audit --close</code> admits two identities: the verified automation
+identity (the App token, checked against <code>VRG_AUTOMATION_APP</code>) and a human
+outside GitHub Actions. No environment flag authorizes it.</p>
 <h2 id="permissions">Permissions<a class="headerlink" href="#permissions" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
