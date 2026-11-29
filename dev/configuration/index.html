@@ -8853,6 +8853,11 @@ below):</p>
 <td>Calling repository only, read-only: Administration read, Contents read, Pull requests read and Actions read</td>
 </tr>
 <tr>
+<td><a href="../workflows/ops-github-config/#org-inactive-workflows"><code>ops-github-config.yml</code></a></td>
+<td><code>org-inactive-workflows</code></td>
+<td>Whole org (<code>&lt;org&gt;/.github</code> only), read-only: Actions read and Metadata read</td>
+</tr>
+<tr>
 <td><a href="../workflows/ops-github-config/#trusted-authors-check"><code>ops-github-config.yml</code></a></td>
 <td><code>trusted-authors-check</code> (in <code>&lt;org&gt;/.github</code> only, skipped elsewhere)</td>
 <td>Every repository the App is installed on in the org, read-only</td>
@@ -8899,7 +8904,7 @@ below):</p>
 </tr>
 <tr>
 <td>The <a href="../actions/ops-report/"><code>ops/report</code></a> action</td>
-<td>The reporting jobs of <code>ops-github-config.yml</code> (<code>report-branch-sweep</code> and <code>report-inactive-workflows</code>), <code>ops-epic-sweep.yml</code>, <code>ops-epic-rollup.yml</code>, <code>ops-upstream-refresh.yml</code>, <code>cd-docs.yml</code>, <code>cd-docs-refresh.yml</code> and <code>publish-index.yml</code> (each <code>report</code>)</td>
+<td>The reporting jobs of <code>ops-github-config.yml</code> (<code>report-branch-sweep</code>, <code>report-inactive-workflows</code> and <code>report-org-inactive-workflows</code>), <code>ops-epic-sweep.yml</code>, <code>ops-epic-rollup.yml</code>, <code>ops-upstream-refresh.yml</code>, <code>cd-docs.yml</code>, <code>cd-docs-refresh.yml</code> and <code>publish-index.yml</code> (each <code>report</code>)</td>
 <td>Calling repository and <code>&lt;org&gt;/.github</code>, Issues write only</td>
 </tr>
 </tbody>
@@ -9111,6 +9116,11 @@ explicit <code>permission-*</code> inputs, and each job requests only what it ne
 <td><code>ops-github-config.yml</code></td>
 <td><code>inactive-workflows</code> (read-only; the audit only reads)</td>
 <td><code>administration: read</code>, <code>contents: read</code>, <code>pull-requests: read</code>, <code>actions: read</code>, <code>metadata: read</code></td>
+</tr>
+<tr>
+<td><code>ops-github-config.yml</code></td>
+<td><code>org-inactive-workflows</code> (read-only; it lists repositories and workflows and writes nothing)</td>
+<td><code>actions: read</code>, <code>metadata: read</code>, owner-scoped to the org (no <code>repositories</code> input)</td>
 </tr>
 <tr>
 <td><code>ops-agent-audit.yml</code></td>

@@ -8366,6 +8366,12 @@ name:</p>
 <td><code>inactive-workflows</code></td>
 </tr>
 <tr>
+<td><a href="../../workflows/ops-github-config/#org-inactive-workflows"><code>ops-github-config.yml</code></a></td>
+<td><code>report-org-inactive-workflows</code></td>
+<td><code>org-inactive-workflows</code></td>
+<td><code>org-inactive-workflows</code></td>
+</tr>
+<tr>
 <td><a href="../../workflows/ops-epic-sweep/"><code>ops-epic-sweep.yml</code></a></td>
 <td><code>report</code></td>
 <td><code>epic-sweep</code></td>
@@ -8409,6 +8415,10 @@ exception is the <code>inactive-workflows</code> finding: a workflow disabled fo
 inactivity is not sensitive, so <code>report-inactive-workflows</code> reports only that
 job's <code>result</code> output, and an unset output is reported as <code>skipped</code> (see
 <a href="../../workflows/ops-github-config/#inactive-workflows">inactive-workflows</a>).
+<code>report-org-inactive-workflows</code> is the same exception for the org-wide check,
+<code>org-inactive-workflows</code>, which runs only in the org's <code>.github</code> repository.
+Elsewhere its output is unset, so it reports <code>skipped</code>, and nothing is filed
+(see <a href="../../workflows/ops-github-config/#org-inactive-workflows">org-inactive-workflows</a>).
 <code>cd-docs.yml</code>'s job also stays off when its caller passes <code>report: false</code>
 (<code>cd-docs-refresh.yml</code> does, and reports the run itself as <code>docs-refresh</code>)
 and for a release push: a push to <code>main</code>, or a <code>develop</code> push whose head
