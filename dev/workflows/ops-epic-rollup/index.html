@@ -7770,6 +7770,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#coalescing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Coalescing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#permissions" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -8314,6 +8325,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#coalescing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Coalescing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#permissions" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -8372,6 +8394,8 @@ is a finite epic (an <code>epic</code>-labelled issue that is not a standing <co
 epic), so the caller can run it on every issue close. Epics usually live in a
 different repository (the org's <code>.github</code>), which is why the workflow uses a
 GitHub App token rather than <code>GITHUB_TOKEN</code>.</p>
+<p>A burst of issue closes runs one rollup per parent epic at a time, not one per
+close: see <a href="#coalescing">Coalescing</a>.</p>
 <p><a href="../ops-epic-sweep/"><code>ops-epic-sweep</code></a> is the scheduled safety net for any
 close this workflow misses.</p>
 <h2 id="inputs">Inputs<a class="headerlink" href="#inputs" title="Permanent link">&para;</a></h2>
@@ -8427,8 +8451,8 @@ close this workflow misses.</p>
 <p>The App must be installed on the calling repository and on <code>epic-repo</code>, with
 <code>issues: write</code>.</p>
 <p>Both live in the calling repository's <code>automation</code> environment. The
-<code>epic-rollup</code> and <code>report</code> jobs declare <code>environment: automation</code> and read
-them.</p>
+<code>resolve-epic</code>, <code>epic-rollup</code> and <code>report</code> jobs declare
+<code>environment: automation</code> and read them.</p>
 <h2 id="variables">Variables<a class="headerlink" href="#variables" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -8442,7 +8466,7 @@ them.</p>
 <tr>
 <td><code>VRG_TRUSTED_AUTHORS</code></td>
 <td>yes</td>
-<td>Org-level Actions variable holding the trusted-authors configuration, published with <code>vrg-trusted-authors publish</code> (see <a href="../../configuration/#vrg_trusted_authors">VRG_TRUSTED_AUTHORS</a>). Passed to the <code>vrg-epic-rollup</code> step and to the <code>report</code> job's <code>ops/report</code> step, which stop when it is missing or invalid</td>
+<td>Org-level Actions variable holding the trusted-authors configuration, published with <code>vrg-trusted-authors publish</code> (see <a href="../../configuration/#vrg_trusted_authors">VRG_TRUSTED_AUTHORS</a>). Passed to the <code>vrg-epic-parent</code> and <code>vrg-epic-rollup</code> steps and to the <code>report</code> job's <code>ops/report</code> step, which stop when it is missing or invalid</td>
 </tr>
 </tbody>
 </table>
@@ -8457,20 +8481,40 @@ them.</p>
 </thead>
 <tbody>
 <tr>
+<td><code>resolve-epic</code></td>
+<td><code>&lt;caller&gt; / resolve-epic</code></td>
+<td>Finds the closed task's parent epic with <code>vrg-epic-parent</code>, for <code>epic-rollup</code>'s concurrency group</td>
+</tr>
+<tr>
 <td><code>epic-rollup</code></td>
 <td><code>&lt;caller&gt; / epic-rollup</code></td>
-<td>Runs <code>vrg-epic-rollup</code> for the closed issue</td>
+<td>Runs <code>vrg-epic-rollup</code> for the closed issue. Skipped when the task has no parent epic</td>
 </tr>
 <tr>
 <td><code>report</code></td>
 <td><code>&lt;caller&gt; / report</code></td>
-<td>Always, after <code>epic-rollup</code>: reports its result as <code>epic-rollup</code> to the org's operations queue through <a href="../../actions/ops-report/"><code>ops/report</code></a></td>
+<td>Always, after <code>resolve-epic</code> and <code>epic-rollup</code>: reports their results as <code>epic-rollup</code> to the org's operations queue through <a href="../../actions/ops-report/"><code>ops/report</code></a></td>
 </tr>
 </tbody>
 </table>
 <h2 id="behavior">Behavior<a class="headerlink" href="#behavior" title="Permanent link">&para;</a></h2>
-<p>The <code>epic-rollup</code> job runs in <code>ghcr.io/vergil-project/&lt;prefix&gt;-base:latest</code>:</p>
+<p>The <code>resolve-epic</code> job runs in <code>ghcr.io/vergil-project/&lt;prefix&gt;-base:latest</code>:</p>
 <ol>
+<li>Mints an App token scoped to the calling repository and <code>epic-repo</code>,
+   requesting only <code>issues: read</code>.</li>
+<li>Checks out the repository and installs vergil-tooling.</li>
+<li>Runs <code>vrg-whoami --mode</code> with the App token and <code>VRG_AUTOMATION_APP</code>, and
+   fails unless it prints <code>automation</code>.</li>
+<li>Runs <code>vrg-epic-parent --json "&lt;owner&gt;/&lt;repo&gt;#&lt;issue number&gt;"</code> with the App
+   token as <code>GH_TOKEN</code>, and writes the parent epic (<code>owner/repo#N</code>, empty when
+   the task has none) as its <code>epic</code> output. The step fails when the command
+   fails or prints no <code>epic</code> field, so a failed lookup never skips a rollup
+   silently.</li>
+</ol>
+<p>The <code>epic-rollup</code> job needs <code>resolve-epic</code> and runs only when its <code>epic</code> output
+is set. It runs in the same container, and:</p>
+<ol>
+<li>Marks itself started, as its first step.</li>
 <li>Mints an App token scoped to the calling repository and <code>epic-repo</code>,
    requesting only <code>issues: write</code>.</li>
 <li>Checks out the repository and installs vergil-tooling.</li>
@@ -8482,6 +8526,31 @@ them.</p>
 </ol>
 <p>The issue number comes from <code>github.event.issue.number</code>, so the caller must be
 triggered by an <code>issues</code> event.</p>
+<h2 id="coalescing">Coalescing<a class="headerlink" href="#coalescing" title="Permanent link">&para;</a></h2>
+<p><code>vrg-epic-rollup</code> rolls up the whole parent epic, not only the closed task: it
+closes the epic once every task in it is closed. So one run per epic covers
+every task closed before it starts.</p>
+<p>The <code>epic-rollup</code> job runs in the concurrency group
+<code>rollup-&lt;owner&gt;/&lt;repo&gt;#&lt;epic number&gt;</code>, with <code>cancel-in-progress: false</code>:</p>
+<ul>
+<li>A rollup already running for the epic runs to completion.</li>
+<li>GitHub keeps one pending run per group. When a second run of the same epic
+  waits behind a pending one, GitHub cancels the older pending run before it
+  starts. That run is superseded, not dropped: the newer run rolls up the
+  whole epic, so every task closed before it is covered.</li>
+</ul>
+<p>Groups are per calling repository, so the coalescing is per repository and
+epic: two repositories' tasks never share a group, even when their epics have
+the same number.</p>
+<p>The <code>report</code> job has no concurrency group, so no report is ever cancelled. Its
+<code>results</code> input tells a superseded run apart from a cancelled one: when the
+<code>epic-rollup</code> job was cancelled and never started (its <code>started</code> output is not
+<code>true</code>), both results are passed as <code>skipped</code>. The reporter then reports
+nothing for that run, and the newer run reports the epic's rollup. Any other
+result is reported as it is: a run that started and was then cancelled is a
+cancellation.</p>
+<p>Checking the group and this rule is the job of
+<code>actions/ops/report/tests/reporting-jobs.test.sh</code>.</p>
 <h2 id="permissions">Permissions<a class="headerlink" href="#permissions" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
