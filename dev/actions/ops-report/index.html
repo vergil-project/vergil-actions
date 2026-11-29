@@ -8338,8 +8338,8 @@ under the org's operations epic in <code>&lt;org&gt;/.github</code>:</p>
 <p>Nothing closes an ops issue: a person closes it once the cause is dealt with.
 The issue holds only the run link, the job name, the failing step, the
 conclusion and the date, never log text.</p>
-<p>A reporting job is the last job of its workflow, with <code>if: always()</code>, so it
-runs whatever the jobs it reports did.</p>
+<p>A reporting job comes after the jobs it reports, with <code>if: always()</code>, so it
+runs whatever they did.</p>
 <h2 id="the-shared-workflows-reporting-jobs">The shared workflows' reporting jobs<a class="headerlink" href="#the-shared-workflows-reporting-jobs" title="Permanent link">&para;</a></h2>
 <p>Each shared unattended workflow ends with one reporting job per stable job
 name:</p>
@@ -8358,6 +8358,12 @@ name:</p>
 <td><code>report-branch-sweep</code></td>
 <td><code>branch-sweep</code></td>
 <td><code>branch-sweep</code></td>
+</tr>
+<tr>
+<td><a href="../../workflows/ops-github-config/#inactive-workflows"><code>ops-github-config.yml</code></a></td>
+<td><code>report-inactive-workflows</code></td>
+<td><code>inactive-workflows</code></td>
+<td><code>inactive-workflows</code></td>
 </tr>
 <tr>
 <td><a href="../../workflows/ops-epic-sweep/"><code>ops-epic-sweep.yml</code></a></td>
@@ -8398,7 +8404,11 @@ name:</p>
 </tbody>
 </table>
 <p><code>github-config</code>, <code>trusted-authors-check</code> and <code>dependabot-audit</code> get none:
-their failures are security signals, never a public ops issue.
+their failures are security signals, never a public ops issue. The one
+exception is the <code>inactive-workflows</code> finding: a workflow disabled for
+inactivity is not sensitive, so <code>report-inactive-workflows</code> reports only that
+job's <code>result</code> output, and an unset output is reported as <code>skipped</code> (see
+<a href="../../workflows/ops-github-config/#inactive-workflows">inactive-workflows</a>).
 <code>cd-docs.yml</code>'s job also stays off when its caller passes <code>report: false</code>
 (<code>cd-docs-refresh.yml</code> does, and reports the run itself as <code>docs-refresh</code>)
 and for a release push: a push to <code>main</code>, or a <code>develop</code> push whose head

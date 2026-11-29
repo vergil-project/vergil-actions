@@ -8848,6 +8848,11 @@ below):</p>
 <td>Calling repository only</td>
 </tr>
 <tr>
+<td><a href="../workflows/ops-github-config/#inactive-workflows"><code>ops-github-config.yml</code></a></td>
+<td><code>inactive-workflows</code></td>
+<td>Calling repository only, read-only: Administration read, Contents read, Pull requests read and Actions read</td>
+</tr>
+<tr>
 <td><a href="../workflows/ops-github-config/#trusted-authors-check"><code>ops-github-config.yml</code></a></td>
 <td><code>trusted-authors-check</code> (in <code>&lt;org&gt;/.github</code> only, skipped elsewhere)</td>
 <td>Every repository the App is installed on in the org, read-only</td>
@@ -8894,7 +8899,7 @@ below):</p>
 </tr>
 <tr>
 <td>The <a href="../actions/ops-report/"><code>ops/report</code></a> action</td>
-<td>The reporting job of <code>ops-github-config.yml</code> (<code>report-branch-sweep</code>), <code>ops-epic-sweep.yml</code>, <code>ops-epic-rollup.yml</code>, <code>ops-upstream-refresh.yml</code>, <code>cd-docs.yml</code>, <code>cd-docs-refresh.yml</code> and <code>publish-index.yml</code> (each <code>report</code>)</td>
+<td>The reporting jobs of <code>ops-github-config.yml</code> (<code>report-branch-sweep</code> and <code>report-inactive-workflows</code>), <code>ops-epic-sweep.yml</code>, <code>ops-epic-rollup.yml</code>, <code>ops-upstream-refresh.yml</code>, <code>cd-docs.yml</code>, <code>cd-docs-refresh.yml</code> and <code>publish-index.yml</code> (each <code>report</code>)</td>
 <td>Calling repository and <code>&lt;org&gt;/.github</code>, Issues write only</td>
 </tr>
 </tbody>
@@ -8919,17 +8924,17 @@ permissions:</p>
 <tr>
 <td>Administration</td>
 <td>Read &amp; write</td>
-<td><code>github-config</code>, which runs <code>vrg-github-repo-config update</code>: it reads and converges repository settings, branch protection, rulesets (whose bypass actors GitHub returns only to a caller that can edit them), Actions permissions and whether vulnerability alerts are enabled</td>
+<td><code>github-config</code>, which runs <code>vrg-github-repo-config update</code>: it reads and converges repository settings, branch protection, rulesets (whose bypass actors GitHub returns only to a caller that can edit them), Actions permissions and whether vulnerability alerts are enabled; <code>inactive-workflows</code> (the read-only audit)</td>
 </tr>
 <tr>
 <td>Contents</td>
 <td>Read &amp; write</td>
-<td><code>branch-sweep</code> (deletes branch refs); <code>upstream-refresh</code> (pushes the <code>automation/upstream-refresh/&lt;run-id&gt;</code> branch, and deletes an earlier run's branch when it closes that run's PR); <code>cd-release.yml</code> pushes the release tags and dispatches the package index to <code>&lt;org&gt;/packages</code>; <code>cd.yml</code> pushes the release tags; <code>github-config</code> pushes the sync branch, and GitHub returns a repository's merge settings only to a token with Contents read and write; <code>epic-sweep</code> reads each repository's <code>vergil.toml</code>; <code>agent-audit</code> moves the <code>vergil/agent-audit/*</code> marker refs</td>
+<td><code>branch-sweep</code> (deletes branch refs); <code>upstream-refresh</code> (pushes the <code>automation/upstream-refresh/&lt;run-id&gt;</code> branch, and deletes an earlier run's branch when it closes that run's PR); <code>cd-release.yml</code> pushes the release tags and dispatches the package index to <code>&lt;org&gt;/packages</code>; <code>cd.yml</code> pushes the release tags; <code>github-config</code> pushes the sync branch, and GitHub returns a repository's merge settings only to a token with Contents read and write; <code>epic-sweep</code> reads each repository's <code>vergil.toml</code>; <code>agent-audit</code> moves the <code>vergil/agent-audit/*</code> marker refs; <code>inactive-workflows</code> (the read-only audit)</td>
 </tr>
 <tr>
 <td>Pull requests</td>
 <td>Read &amp; write</td>
-<td><code>upstream-refresh</code> (opens the refresh PR with auto-merge, updates its branch from <code>develop</code>, merges it, and closes an earlier run's open one); <code>github-config</code> (opens the sync PR, closes an earlier one and turns on auto-merge); <code>branch-sweep</code>, <code>epic-sweep</code> and <code>agent-audit</code> read them</td>
+<td><code>upstream-refresh</code> (opens the refresh PR with auto-merge, updates its branch from <code>develop</code>, merges it, and closes an earlier run's open one); <code>github-config</code> (opens the sync PR, closes an earlier one and turns on auto-merge); <code>branch-sweep</code>, <code>epic-sweep</code> and <code>agent-audit</code> read them; <code>inactive-workflows</code> (the read-only audit)</td>
 </tr>
 <tr>
 <td>Issues</td>
@@ -8944,7 +8949,7 @@ permissions:</p>
 <tr>
 <td>Actions</td>
 <td>Read-only</td>
-<td><code>github-config</code>, which runs <code>vrg-github-repo-config update</code>: it reads the <code>automation</code> environment and its deployment branch policies, which <a href="https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps#repository-permissions-for-actions">GitHub serves only with Actions read</a> (creating or changing them needs Administration write)</td>
+<td><code>github-config</code>, which runs <code>vrg-github-repo-config update</code>: it reads the <code>automation</code> environment and its deployment branch policies, which <a href="https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps#repository-permissions-for-actions">GitHub serves only with Actions read</a> (creating or changing them needs Administration write); <code>inactive-workflows</code> (the read-only audit, which lists the repository's workflows)</td>
 </tr>
 <tr>
 <td>Dependabot alerts</td>
@@ -9101,6 +9106,11 @@ explicit <code>permission-*</code> inputs, and each job requests only what it ne
 <td><code>ops-github-config.yml</code></td>
 <td><code>dependabot-audit</code></td>
 <td><code>vulnerability-alerts: read</code></td>
+</tr>
+<tr>
+<td><code>ops-github-config.yml</code></td>
+<td><code>inactive-workflows</code> (read-only; the audit only reads)</td>
+<td><code>administration: read</code>, <code>contents: read</code>, <code>pull-requests: read</code>, <code>actions: read</code>, <code>metadata: read</code></td>
 </tr>
 <tr>
 <td><code>ops-agent-audit.yml</code></td>

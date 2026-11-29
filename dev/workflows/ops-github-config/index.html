@@ -7791,6 +7791,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#inactive-workflows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        inactive-workflows
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -8463,6 +8474,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#inactive-workflows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        inactive-workflows
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -8509,7 +8531,8 @@
 
 <h1 id="ops-github-config">ops-github-config<a class="headerlink" href="#ops-github-config" title="Permanent link">&para;</a></h1>
 <p>Nightly per-repository ops checks. Every managed repository's <code>ops.yml</code> calls
-this workflow on a schedule, and it runs four independent jobs:</p>
+this workflow on a schedule, and it runs five independent check jobs (and
+two reporting jobs, listed under <a href="#jobs-and-check-names">Jobs and check names</a>):</p>
 <ul>
 <li><strong><code>branch-sweep</code></strong> deletes the calling repository's branches whose
   pull-request work is finished.</li>
@@ -8523,6 +8546,10 @@ this workflow on a schedule, and it runs four independent jobs:</p>
   skipped in every other calling repository.</li>
 <li><strong><code>dependabot-audit</code></strong> fails when the calling repository has any open
   Dependabot alert, at any severity.</li>
+<li><strong><code>inactive-workflows</code></strong> reports the calling repository's workflows that
+  are disabled for inactivity, the one finding of the read-only configuration
+  audit that is reported to the operations queue. See
+  <a href="#inactive-workflows">inactive-workflows</a>.</li>
 </ul>
 <p>The jobs do not depend on each other, so one failing does not stop the
 others. Each one mints its own GitHub App token from the org's automation App
@@ -8575,8 +8602,8 @@ read-only permissions only.</p>
 </table>
 <p>Both live in the calling repository's <code>automation</code> environment. Every job
 declares <code>environment: automation</code> and reads them: <code>branch-sweep</code>,
-<code>github-config</code>, <code>trusted-authors-check</code>, <code>dependabot-audit</code> and
-<code>report-branch-sweep</code>.</p>
+<code>github-config</code>, <code>trusted-authors-check</code>, <code>dependabot-audit</code>,
+<code>inactive-workflows</code>, <code>report-branch-sweep</code> and <code>report-inactive-workflows</code>.</p>
 <h2 id="variables">Variables<a class="headerlink" href="#variables" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -8595,7 +8622,7 @@ declares <code>environment: automation</code> and reads them: <code>branch-sweep
 <tr>
 <td><code>VRG_TRUSTED_AUTHORS</code></td>
 <td>yes</td>
-<td>Org-level Actions variable holding the trusted-authors configuration, published with <code>vrg-trusted-authors publish</code> (see <a href="../../configuration/#vrg_trusted_authors">VRG_TRUSTED_AUTHORS</a>). Passed to the <code>branch-sweep</code> job's <a href="../../actions/ops-github-config-branch-sweep/"><code>ops/github-config/branch-sweep</code></a> step, the <code>github-config</code> job's update step, the <code>dependabot-audit</code> job's audit step and the <code>report-branch-sweep</code> job's <code>ops/report</code> step, which stop when it is missing or invalid. The <code>trusted-authors-check</code> step needs none (see <a href="#trusted-authors-check">trusted-authors-check</a>)</td>
+<td>Org-level Actions variable holding the trusted-authors configuration, published with <code>vrg-trusted-authors publish</code> (see <a href="../../configuration/#vrg_trusted_authors">VRG_TRUSTED_AUTHORS</a>). Passed to the <code>branch-sweep</code> job's <a href="../../actions/ops-github-config-branch-sweep/"><code>ops/github-config/branch-sweep</code></a> step, the <code>github-config</code> job's update step, the <code>dependabot-audit</code> job's audit step, the <code>inactive-workflows</code> job's check step and the <code>report-branch-sweep</code> and <code>report-inactive-workflows</code> jobs' <code>ops/report</code> steps, which stop when it is missing or invalid. The <code>trusted-authors-check</code> step needs none (see <a href="#trusted-authors-check">trusted-authors-check</a>)</td>
 </tr>
 </tbody>
 </table>
@@ -8630,9 +8657,19 @@ declares <code>environment: automation</code> and reads them: <code>branch-sweep
 <td>Runs <code>vrg-dependabot-audit --repo &lt;calling repo&gt;</code></td>
 </tr>
 <tr>
+<td><code>inactive-workflows</code></td>
+<td><code>&lt;caller&gt; / inactive-workflows</code></td>
+<td>Runs <code>vrg-github-repo-config audit --repo &lt;calling repo&gt;</code> read-only and sets its <code>result</code> output to <code>success</code> or <code>failure</code> for the inactive-workflow finding only (see <a href="#inactive-workflows">inactive-workflows</a>)</td>
+</tr>
+<tr>
 <td><code>report-branch-sweep</code></td>
 <td><code>&lt;caller&gt; / report-branch-sweep</code></td>
 <td>Always, after <code>branch-sweep</code>: reports its result as <code>branch-sweep</code> to the org's operations queue through <a href="../../actions/ops-report/"><code>ops/report</code></a></td>
+</tr>
+<tr>
+<td><code>report-inactive-workflows</code></td>
+<td><code>&lt;caller&gt; / report-inactive-workflows</code></td>
+<td>Always, after <code>inactive-workflows</code>: reports its <code>result</code> output as <code>inactive-workflows</code> to the operations queue through <a href="../../actions/ops-report/"><code>ops/report</code></a>. An unset output is reported as <code>skipped</code>, so nothing is filed</td>
 </tr>
 </tbody>
 </table>
@@ -8640,7 +8677,10 @@ declares <code>environment: automation</code> and reads them: <code>branch-sweep
 reporting job: their failures are security signals, which never go to a
 public ops issue (epic
 <a href="https://github.com/vergil-project/.github/issues/1494">vergil-project/.github#1494</a>,
-spec §2.3).</p>
+spec §2.3). The one exception is the <code>inactive-workflows</code> finding, reported
+by <code>report-inactive-workflows</code>: a workflow disabled for inactivity is not
+sensitive, so that finding alone goes to the operations queue (see
+<a href="#inactive-workflows">inactive-workflows</a>).</p>
 <h2 id="behavior">Behavior<a class="headerlink" href="#behavior" title="Permanent link">&para;</a></h2>
 <p>Every job runs in <code>ghcr.io/vergil-project/&lt;prefix&gt;-base:latest</code> and follows
 the same pattern:</p>
@@ -8653,11 +8693,12 @@ the same pattern:</p>
 <li>Checks out the repository and installs vergil-tooling.</li>
 <li>Runs its command with the App token as <code>GH_TOKEN</code>.</li>
 </ol>
-<p><code>branch-sweep</code> and <code>dependabot-audit</code> check the token before they use it:
-a step between the install and the command runs <code>vrg-whoami --mode</code> with the
-App token and <code>VRG_AUTOMATION_APP</code>, and fails unless it prints <code>automation</code>.
-vergil-tooling then verifies that the token was minted by the App the
-variable names, and an empty variable fails the step too. <code>github-config</code> and
+<p><code>branch-sweep</code>, <code>dependabot-audit</code> and <code>inactive-workflows</code> check the token
+before they use it: a step between the install and the command runs
+<code>vrg-whoami --mode</code> with the App token and <code>VRG_AUTOMATION_APP</code>, and fails
+unless it prints <code>automation</code>. vergil-tooling then verifies that the token was
+minted by the App the variable names, and an empty variable fails the step too.
+<code>github-config</code> and
 <code>trusted-authors-check</code> set <code>VRG_AUTOMATION_APP</code> on their command's step
 instead, whose command makes the same check (below).
 <code>actions/ops/report/tests/app-identity.test.sh</code> guards the order.</p>
@@ -8694,6 +8735,11 @@ is set, and its checkout pins <code>ref: develop</code> (see
 <td><code>dependabot-audit</code></td>
 <td><code>vulnerability-alerts: read</code> only (<strong>Dependabot alerts: Read</strong>)</td>
 <td>List the repository's open Dependabot alerts</td>
+</tr>
+<tr>
+<td><code>inactive-workflows</code></td>
+<td><code>administration: read</code>, <code>contents: read</code>, <code>pull-requests: read</code>, <code>actions: read</code>, <code>metadata: read</code>, all read-only</td>
+<td><code>vrg-github-repo-config audit</code> reads the repository's settings, rulesets, environments and workflow list, and never writes. Being read-only, the job needs no develop-only check, unlike <code>github-config</code></td>
 </tr>
 </tbody>
 </table>
@@ -8889,6 +8935,47 @@ installation: until it is, minted tokens do not carry the new permission. See
 a world-readable log never names a vulnerable package.</p>
 <p>For the command's full reference, see vergil-tooling's
 <a href="https://vergil-project.github.io/vergil-tooling/latest/reference/dependabot-audit/">Dependabot Alert Audit</a>.</p>
+<h3 id="inactive-workflows">inactive-workflows<a class="headerlink" href="#inactive-workflows" title="Permanent link">&para;</a></h3>
+<p>A workflow disabled for inactivity is not sensitive, so this job is the one
+place where a finding of the configuration audit reaches the operations queue.
+It is the one narrow exception to spec §2.3 of epic
+<a href="https://github.com/vergil-project/.github/issues/1494">vergil-project/.github#1494</a>,
+made in issue <a href="https://github.com/vergil-project/vergil-actions/issues/1460">vergil-actions#1460</a>.
+The job runs <code>vrg-github-repo-config audit --repo "${{ github.repository }}"</code>
+with a read-only App token. The finding it acts on is the
+<code>inactive_workflows.&lt;path&gt;</code> drift that vergil-project/vergil-tooling#5226 added.</p>
+<p>The job's output <code>result</code> is the only thing the reporting job,
+<code>report-inactive-workflows</code>, sees:</p>
+<table>
+<thead>
+<tr>
+<th><code>result</code></th>
+<th>When</th>
+<th>What is reported</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>failure</code></td>
+<td>The audit reports a workflow disabled for inactivity, whatever else it reports. The job prints one warning per workflow, <code>workflow &lt;path&gt; is disabled for inactivity; re-enable it with gh workflow enable</code>, and nothing else from the audit</td>
+<td>An ops issue for <code>inactive-workflows</code>, opened or commented on. The run itself stays green</td>
+</tr>
+<tr>
+<td><code>success</code></td>
+<td>The audit reports no workflow disabled for inactivity: it is clean, or has only other drift. That drift is <code>github-config</code>'s business, so it is never printed here and never reported</td>
+<td>Recorded as a green run</td>
+</tr>
+<tr>
+<td>unset</td>
+<td>Any other failure: the audit could not run (exit other than 0 or 1), the workflow listing was not read, or the audit printed a finding with exit 0</td>
+<td>Skipped, so nothing is filed</td>
+</tr>
+</tbody>
+</table>
+<p>The audit's stdout holds every drift finding, so the job never prints it. An
+unset <code>result</code> turns only this run red. <code>github-config</code> stays unreported: its
+failures, like those of <code>trusted-authors-check</code> and <code>dependabot-audit</code>, are
+security signals.</p>
 <h2 id="permissions">Permissions<a class="headerlink" href="#permissions" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
