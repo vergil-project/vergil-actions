@@ -332,12 +332,143 @@ jobs:
           VRG_TRUSTED_AUTHORS: ${{ vars.VRG_TRUSTED_AUTHORS }}
         run: vrg-dependabot-audit --repo "${{ github.repository }}"
 
+  # The one narrow exception to spec §2.3 (issue vergil-actions#1460): the
+  # inactive-workflow finding of vrg-github-repo-config, the
+  # `inactive_workflows.<path>` drift added by vergil-project/vergil-tooling#5226,
+  # is reported to the operations queue by report-inactive-workflows below. The
+  # org-wide check of the same condition, org-inactive-workflows, is reported
+  # by report-org-inactive-workflows (see the comment above it). A
+  # workflow disabled for inactivity is not sensitive. Only that finding's
+  # yes/no goes out, through outputs.result: `failure` when the audit reports a
+  # workflow disabled for inactivity, whatever else it reports, and `success`
+  # when it reports none (clean, or only other drift). Any other failure leaves the output
+  # unset (reported as skipped, so nothing is filed) and turns only this run
+  # red. github-config stays unreported.
+  # The token is read-only: the audit only reads the repository's settings,
+  # rulesets, environments and workflow list, and never writes.
+  # actions/ops/github-config/tests/inactive-workflows.test.sh guards this.
+  inactive-workflows:
+    name: inactive-workflows
+    runs-on: ubuntu-24.04
+    environment: automation
+    concurrency:
+      group: ${{ github.repository }}/inactive-workflows
+      cancel-in-progress: false
+    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+    outputs:
+      result: ${{ steps.check.outputs.result }}
+    steps:
+      - name: Generate app token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          # Read-only and scoped to the calling repo only (no owner or
+          # repositories input). The audit only reads the repo's settings,
+          # rulesets, environments and workflow list, and never writes, so
+          # every permission here is read. GITHUB_TOKEN cannot be used: a
+          # called workflow can only request what the caller's ops.yml
+          # grants, and that is contents:read, which cannot read the
+          # Administration, Actions or workflow-list data the audit needs.
+          permission-administration: read
+          permission-contents: read
+          permission-pull-requests: read
+          permission-actions: read
+          permission-metadata: read
+
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Install vergil-tooling
+        uses: ./actions/shared/setup/vergil
+
+      # Before the first token use: VRG_AUTOMATION_APP makes vrg-whoami verify
+      # that GH_TOKEN was minted by the automation App it names (GraphQL
+      # viewer is <slug>[bot]), and an empty variable fails it too (epic
+      # vergil-project/.github#1494, spec §5.4). The step holds the token, so
+      # it may carry VRG_AUTOMATION_APP (automation-env.test.sh).
+      - name: Verify the token is the automation App
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          VRG_AUTOMATION_APP: ${{ vars.VRG_AUTOMATION_APP }}
+        run: |
+          set -euo pipefail
+          mode="$(vrg-whoami --mode)"
+          if [ "${mode}" != "automation" ]; then
+            echo "::error::the App token did not verify as the automation App: vrg-whoami --mode printed ${mode}"
+            exit 1
+          fi
+
+      # The audit's stdout holds every drift finding, so this step never
+      # prints it: only the inactive-workflow lines are read, and the
+      # stderr file is passed on. Exit 0 (clean) and 1 (findings) are normal;
+      # any other exit, an unreadable workflow listing, or a finding with
+      # exit 0 fails the step. The result is `failure` whenever the audit
+      # reports a workflow disabled for inactivity, whatever else it reports,
+      # and that workflow is reported by its path alone. The result is
+      # `success` when the audit reports none (clean, or only other drift,
+      # which is github-config's business and is never reported here).
+      - name: Check for workflows disabled for inactivity
+        id: check
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          VRG_AUTOMATION_APP: ${{ vars.VRG_AUTOMATION_APP }}
+          VRG_TRUSTED_AUTHORS: ${{ vars.VRG_TRUSTED_AUTHORS }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          out="$(mktemp)"
+          err="$(mktemp)"
+          trap 'rm -f "$out" "$err"' EXIT
+          rc=0
+          vrg-github-repo-config audit --repo "${REPO}" >"$out" 2>"$err" || rc=$?
+          cat "$err" >&2
+          if [ "$rc" -ne 0 ] && [ "$rc" -ne 1 ]; then
+            echo "::error::the audit could not run (exit ${rc})"
+            exit 1
+          fi
+          nc_rc=0
+          grep -q -E '^    inactive_workflows: not checked' "$out" || nc_rc=$?
+          if [ "$nc_rc" -eq 0 ]; then
+            echo "::error::the audit could not read the workflow listing: inactive_workflows was not checked"
+            exit 1
+          fi
+          if [ "$nc_rc" -ne 1 ]; then
+            echo "::error::could not search the audit output (grep exit ${nc_rc})"
+            exit 1
+          fi
+          f_rc=0
+          findings="$(grep -E "^    inactive_workflows\..+: expected='active', actual='disabled_inactivity'$" "$out")" || f_rc=$?
+          if [ "$f_rc" -gt 1 ]; then
+            echo "::error::could not search the audit output (grep exit ${f_rc})"
+            exit 1
+          fi
+          if [ "$rc" -eq 0 ] && [ -n "$findings" ]; then
+            echo "::error::the audit exited 0 but printed an inactive-workflow finding: its output is inconsistent"
+            exit 1
+          fi
+          if [ -n "$findings" ]; then
+            while IFS= read -r line; do
+              path="$(sed -E "s/^    inactive_workflows\.(.+): expected='active', actual='disabled_inactivity'$/\1/" <<<"$line")"
+              echo "::warning::workflow ${path} is disabled for inactivity; re-enable it with gh workflow enable"
+            done <<<"$findings"
+            echo "result=failure" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "no workflow is disabled for inactivity"
+          echo "result=success" >>"$GITHUB_OUTPUT"
+
   # Reports branch-sweep's result to the org's operations queue (epic
   # vergil-project/.github#1494, spec §5.3): ops-report opens or comments on
   # its ops issue on a failure or cancel and records the first green run
   # after one. github-config, trusted-authors-check and dependabot-audit get
   # no reporting job: their failures are security signals, which never go to
-  # a public ops issue (spec §2.3).
+  # a public ops issue (spec §2.3). The one exception is the inactive-workflows
+  # finding, reported by report-inactive-workflows (issue vergil-actions#1460),
+  # and its org-wide copy, reported by report-org-inactive-workflows.
   # The checkout comes first: setting up Vergil reads the workspace's
   # vergil.toml, and the local ./actions/ ref resolves against it. The action
   # mints its own issues-only App token, only on refs/heads/develop, so this
@@ -367,5 +498,203 @@ jobs:
         with:
           job: branch-sweep
           results: ${{ needs.branch-sweep.result }}
+          app-client-id: ${{ secrets.APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
+
+  # Reports the inactive-workflows finding (issue vergil-actions#1460), the
+  # one exception to spec §2.3; see the comment above inactive-workflows. The
+  # org-wide finding of org-inactive-workflows is reported by
+  # report-org-inactive-workflows, which follows this job's pattern. Its
+  # result is the job's outputs.result: an unset output (any failure other
+  # than the finding) reads as skipped, which ops-report reports as nothing.
+  report-inactive-workflows:
+    name: report-inactive-workflows
+    needs: inactive-workflows
+    if: always()
+    runs-on: ubuntu-24.04
+    environment: automation
+    permissions:
+      contents: read
+    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Report inactive-workflows
+        uses: ./actions/ops/report
+        env:
+          VRG_AUTOMATION_APP: ${{ vars.VRG_AUTOMATION_APP }}
+          VRG_TRUSTED_AUTHORS: ${{ vars.VRG_TRUSTED_AUTHORS }}
+        with:
+          job: inactive-workflows
+          results: ${{ needs.inactive-workflows.outputs.result || 'skipped' }}
+          app-client-id: ${{ secrets.APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
+
+  # The org-wide inactive-workflows check (issue vergil-actions#1459). The
+  # per-repo inactive-workflows job above cannot see a quiet repo's disabled
+  # workflows: GitHub disables every scheduled workflow after 60 days without
+  # activity, Ops included, so in such a repo the audit that job runs is
+  # switched off by the very condition it looks for, and nothing reports. This
+  # job runs from the org's .github repository only, like trusted-authors-check
+  # (<owner>/.github, `if:` below), and lists every non-archived repository of
+  # the org and each one's workflows, so a disabled Ops cannot stop it: it
+  # needs only the org's repository list and the workflow listings, read with
+  # an owner-scoped token that holds actions and metadata read and nothing
+  # else. It writes nothing. Its result is the same contract as
+  # inactive-workflows: `failure` when any workflow in the org is disabled for
+  # inactivity, `success` when none is, and no output at all when it could not
+  # check, which reports as skipped and leaves the run red.
+  # The one repository it cannot cover is <owner>/.github itself: if its own
+  # workflows are disabled for inactivity, this job is switched off too.
+  # epic-sweep keeps that repository active in practice.
+  # Logs and the ops issue are public, so a workflow is named only in a public
+  # repository. For a private (or internal) repository the warning says only
+  # that a workflow in a private repository is disabled, and nothing reaches
+  # the output that names it. Raw gh output is never printed: its stderr is
+  # captured and dropped, so an error cannot name a private repository either.
+  # actions/ops/github-config/tests/org-inactive-workflows.test.sh guards this.
+  org-inactive-workflows:
+    name: org-inactive-workflows
+    if: github.repository == format('{0}/.github', github.repository_owner)
+    runs-on: ubuntu-24.04
+    environment: automation
+    concurrency:
+      group: ${{ github.repository }}/org-inactive-workflows
+      cancel-in-progress: false
+    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+    outputs:
+      result: ${{ steps.check.outputs.result }}
+    steps:
+      - name: Generate app token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          # The check lists every repository of the org and each one's
+          # workflows, so this token is scoped to the whole installation
+          # (owner, no repositories input), and it holds read-only
+          # permissions only: Actions read, to list the workflows, and
+          # Metadata read, which the repository listing needs.
+          owner: ${{ github.repository_owner }}
+          permission-actions: read
+          permission-metadata: read
+
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Install vergil-tooling
+        uses: ./actions/shared/setup/vergil
+
+      # Before the first token use: VRG_AUTOMATION_APP makes vrg-whoami verify
+      # that GH_TOKEN was minted by the automation App it names (GraphQL
+      # viewer is <slug>[bot]), and an empty variable fails it too (epic
+      # vergil-project/.github#1494, spec §5.4). The step holds the token, so
+      # it may carry VRG_AUTOMATION_APP (automation-env.test.sh).
+      - name: Verify the token is the automation App
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          VRG_AUTOMATION_APP: ${{ vars.VRG_AUTOMATION_APP }}
+        run: |
+          set -euo pipefail
+          mode="$(vrg-whoami --mode)"
+          if [ "${mode}" != "automation" ]; then
+            echo "::error::the App token did not verify as the automation App: vrg-whoami --mode printed ${mode}"
+            exit 1
+          fi
+
+      # Every gh call is checked: a failure on the repository list, an empty
+      # list, or a failure on any one repository's workflow listing fails the
+      # step with no result, so the report reads skipped and the run is red.
+      # Output is machine-readable (--jq with @tsv and .path), and gh's stderr
+      # is captured and never printed (it can name a private repository).
+      - name: Check for workflows disabled for inactivity
+        id: check
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          ORG: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          repos="$(mktemp)"
+          wfs="$(mktemp)"
+          errf="$(mktemp)"
+          trap 'rm -f "$repos" "$wfs" "$errf"' EXIT
+          rc=0
+          gh api --paginate "orgs/${ORG}/repos?per_page=100" \
+            --jq '.[] | select(.archived|not) | [.full_name, .visibility] | @tsv' \
+            >"$repos" 2>"$errf" </dev/null || rc=$?
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::could not list the repositories of ${ORG} (gh exit ${rc})"
+            exit 1
+          fi
+          if [ ! -s "$repos" ]; then
+            echo "::error::the repository list of ${ORG} is empty"
+            exit 1
+          fi
+          disabled=0
+          while IFS=$'\t' read -r full_name visibility; do
+            if [ "$visibility" = public ]; then
+              name="$full_name"
+            else
+              name="a private repository"
+            fi
+            rc=0
+            gh api --paginate "repos/${full_name}/actions/workflows?per_page=100" \
+              --jq '.workflows[] | select(.state == "disabled_inactivity") | .path' \
+              >"$wfs" 2>"$errf" </dev/null || rc=$?
+            if [ "$rc" -ne 0 ]; then
+              echo "::error::could not list the workflows of ${name} (gh exit ${rc})"
+              exit 1
+            fi
+            while IFS= read -r path; do
+              [ -n "$path" ] || continue
+              disabled=$((disabled + 1))
+              if [ "$visibility" = public ]; then
+                echo "::warning::${full_name} ${path} is disabled for inactivity; re-enable it with gh workflow enable"
+              else
+                echo "::warning::a workflow in a private repository is disabled for inactivity"
+              fi
+            done <"$wfs"
+          done <"$repos"
+          if [ "$disabled" -gt 0 ]; then
+            echo "result=failure" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "no workflow in ${ORG} is disabled for inactivity"
+          echo "result=success" >>"$GITHUB_OUTPUT"
+
+  # Reports org-inactive-workflows' result as the inactive-workflows finding,
+  # the org-wide copy of report-inactive-workflows (issue vergil-actions#1459).
+  # The job runs in every calling repository, but org-inactive-workflows runs
+  # only in <owner>/.github, so elsewhere its output is unset and this job
+  # reports skipped, which ops-report reports as nothing.
+  report-org-inactive-workflows:
+    name: report-org-inactive-workflows
+    needs: org-inactive-workflows
+    if: always()
+    runs-on: ubuntu-24.04
+    environment: automation
+    permissions:
+      contents: read
+    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Report org-inactive-workflows
+        uses: ./actions/ops/report
+        env:
+          VRG_AUTOMATION_APP: ${{ vars.VRG_AUTOMATION_APP }}
+          VRG_TRUSTED_AUTHORS: ${{ vars.VRG_TRUSTED_AUTHORS }}
+        with:
+          job: org-inactive-workflows
+          results: ${{ needs.org-inactive-workflows.outputs.result || 'skipped' }}
           app-client-id: ${{ secrets.APP_CLIENT_ID }}
           app-private-key: ${{ secrets.APP_PRIVATE_KEY }}

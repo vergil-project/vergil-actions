@@ -18,8 +18,8 @@ Nothing closes an ops issue: a person closes it once the cause is dealt with.
 The issue holds only the run link, the job name, the failing step, the
 conclusion and the date, never log text.
 
-A reporting job is the last job of its workflow, with `if: always()`, so it
-runs whatever the jobs it reports did.
+A reporting job comes after the jobs it reports, with `if: always()`, so it
+runs whatever they did.
 
 ## The shared workflows' reporting jobs
 
@@ -29,6 +29,8 @@ name:
 | Workflow | Reporting job | Stable name | Reports |
 |---|---|---|---|
 | [`ops-github-config.yml`](../workflows/ops-github-config.md) | `report-branch-sweep` | `branch-sweep` | `branch-sweep` |
+| [`ops-github-config.yml`](../workflows/ops-github-config.md#inactive-workflows) | `report-inactive-workflows` | `inactive-workflows` | `inactive-workflows` |
+| [`ops-github-config.yml`](../workflows/ops-github-config.md#org-inactive-workflows) | `report-org-inactive-workflows` | `org-inactive-workflows` | `org-inactive-workflows` |
 | [`ops-epic-sweep.yml`](../workflows/ops-epic-sweep.md) | `report` | `epic-sweep` | `epic-sweep` |
 | [`ops-epic-rollup.yml`](../workflows/ops-epic-rollup.md) | `report` | `epic-rollup` | `epic-rollup` |
 | [`ops-upstream-refresh.yml`](../workflows/ops-upstream-refresh.md) | `report` | `upstream-refresh` | `prepare`, `publish` |
@@ -37,7 +39,15 @@ name:
 | [`publish-index.yml`](../workflows/publish-index.md) | `report` | `publish-index` | `build-index`, `deploy` |
 
 `github-config`, `trusted-authors-check` and `dependabot-audit` get none:
-their failures are security signals, never a public ops issue.
+their failures are security signals, never a public ops issue. The one
+exception is the `inactive-workflows` finding: a workflow disabled for
+inactivity is not sensitive, so `report-inactive-workflows` reports only that
+job's `result` output, and an unset output is reported as `skipped` (see
+[inactive-workflows](../workflows/ops-github-config.md#inactive-workflows)).
+`report-org-inactive-workflows` is the same exception for the org-wide check,
+`org-inactive-workflows`, which runs only in the org's `.github` repository.
+Elsewhere its output is unset, so it reports `skipped`, and nothing is filed
+(see [org-inactive-workflows](../workflows/ops-github-config.md#org-inactive-workflows)).
 `cd-docs.yml`'s job also stays off when its caller passes `report: false`
 (`cd-docs-refresh.yml` does, and reports the run itself as `docs-refresh`)
 and for a release push: a push to `main`, or a `develop` push whose head

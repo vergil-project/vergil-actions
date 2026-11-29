@@ -29,10 +29,10 @@
 #   * actions/cd/docs/deploy sets the git identity only from its required
 #     git-user-name and git-user-email inputs, refuses empty ones, and names
 #     no github-actions[bot];
-#   * branch-sweep, dependabot-audit, epic-sweep and epic-rollup each run
-#     `vrg-whoami --mode` with the App token and VRG_AUTOMATION_APP after
-#     the token step and before any other step holds the token, and fail
-#     unless it prints automation.
+#   * branch-sweep, dependabot-audit, epic-sweep, resolve-epic and
+#     epic-rollup each run `vrg-whoami --mode` with the App token and
+#     VRG_AUTOMATION_APP after the token step and before any other step holds
+#     the token, and fail unless it prints automation.
 # Fixture copies of the files, each broken one way, check that each rule
 # catches its violation.
 set -euo pipefail
@@ -82,7 +82,10 @@ github_token_reads=(
 verified_jobs=(
   'ops-github-config.yml|branch-sweep'
   'ops-github-config.yml|dependabot-audit'
+  'ops-github-config.yml|inactive-workflows'
+  'ops-github-config.yml|org-inactive-workflows'
   'ops-epic-sweep.yml|epic-sweep'
+  'ops-epic-rollup.yml|resolve-epic'
   'ops-epic-rollup.yml|epic-rollup'
 )
 
@@ -385,6 +388,9 @@ case_fixtures() {
   expect_caught "fixture-verify-without-variable-caught" ops-github-config.yml \
     'del((.jobs.dependabot-audit.steps[] | select((.run // "") | test("vrg-whoami"))).env.VRG_AUTOMATION_APP)' \
     'ops-github-config.yml: dependabot-audit: the vrg-whoami step does not hold the App token and VRG_AUTOMATION_APP'
+  expect_caught "fixture-resolve-epic-verify-missing-caught" ops-epic-rollup.yml \
+    'del(.jobs.resolve-epic.steps[] | select((.run // "") | test("vrg-whoami")))' \
+    'ops-epic-rollup.yml: resolve-epic: no step runs vrg-whoami --mode'
   expect_caught "fixture-verify-mode-unchecked-caught" ops-epic-sweep.yml \
     '(.jobs.epic-sweep.steps[] | select((.run // "") | test("vrg-whoami"))).run = "vrg-whoami --mode\n"' \
     'ops-epic-sweep.yml: epic-sweep: the vrg-whoami step does not fail unless the mode is automation'
