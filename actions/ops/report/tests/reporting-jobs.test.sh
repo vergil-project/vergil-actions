@@ -29,13 +29,21 @@
 #     workflow reporting one name, every job of the workflow but itself;
 #   * its `results` input is `${{ needs.<job>.result }}` of each of them,
 #     comma-joined, in the same order, unless the entry's optional fifth
-#     field gives the exact expression it must be instead (the one case is
-#     inactive-workflows, whose result is a job output, issue #1460);
+#     field gives the exact expression it must be instead (the cases are
+#     inactive-workflows, whose result is a job output, issue #1460, and
+#     ops-epic-rollup.yml, for its superseded runs);
 #   * its first step is actions/checkout@v6 with persist-credentials: false;
 #   * the ops-report step takes app-client-id and app-private-key from
 #     secrets.APP_CLIENT_ID and secrets.APP_PRIVATE_KEY, and sets
 #     VRG_AUTOMATION_APP and VRG_TRUSTED_AUTHORS from vars in its own env;
 #   * the job has no concurrency group and `permissions: contents: read`.
+# And, for ops-epic-rollup.yml's epic-rollup job, which coalesces its runs
+# (epic vergil-project/vergil-actions#1462):
+#   * it needs resolve-epic, and runs only when resolve-epic's epic output is
+#     set (`needs.resolve-epic.outputs.epic != ''`);
+#   * its concurrency group is exactly `rollup-${{ needs.resolve-epic.outputs.epic }}`
+#     with `cancel-in-progress: false`, so a pending run is only ever
+#     superseded by a newer run of the same epic, never cancelled mid-run.
 # And:
 #   * ops-github-config.yml reports branch-sweep and inactive-workflows only:
 #     github-config, trusted-authors-check and dependabot-audit are security
@@ -62,6 +70,11 @@ if [ ! -d "$workflows" ]; then
   exit 1
 fi
 
+# The exact results string of ops-epic-rollup.yml's report. A superseded run
+# (its epic-rollup was cancelled while pending, and never started) reports
+# both results as skipped, so nothing is reported for it.
+epic_rollup_results="\${{ (needs.epic-rollup.result == 'cancelled' && needs.epic-rollup.outputs.started != 'true') && 'skipped' || needs.resolve-epic.result }},\${{ (needs.epic-rollup.result == 'cancelled' && needs.epic-rollup.outputs.started != 'true') && 'skipped' || needs.epic-rollup.result }}"
+
 # workflow|reporting job|stable name|the GitHub jobs of that name|the results
 # expression, optional: the default is ${{ needs.<job>.result }} of each job.
 # The results expression is the last field, so it may hold a `|`.
@@ -69,7 +82,7 @@ reported=(
   "ops-github-config.yml|report-branch-sweep|branch-sweep|branch-sweep"
   "ops-github-config.yml|report-inactive-workflows|inactive-workflows|inactive-workflows|\${{ needs.inactive-workflows.outputs.result || 'skipped' }}"
   "ops-epic-sweep.yml|report|epic-sweep|epic-sweep"
-  "ops-epic-rollup.yml|report|epic-rollup|epic-rollup"
+  "ops-epic-rollup.yml|report|epic-rollup|resolve-epic,epic-rollup|${epic_rollup_results}"
   "ops-upstream-refresh.yml|report|upstream-refresh|prepare,publish"
   "cd-docs.yml|report|docs-deploy-develop|deploy"
   "cd-docs-refresh.yml|report|docs-refresh|refresh"
@@ -199,6 +212,37 @@ security_violations() {
   done
 }
 
+# epic_rollup_violations <workflow file> — ops-epic-rollup.yml's epic-rollup
+# job runs after resolve-epic, only with a parent epic, in one concurrency
+# group per epic that never cancels a running rollup.
+epic_rollup_violations() {
+  local wf="$1" sel needs cond group cancel
+  sel='.jobs."epic-rollup"'
+  if [ "$(yq -r "(.jobs // {}) | has(\"resolve-epic\")" "$wf")" != "true" ]; then
+    printf 'no resolve-epic job\n'
+  fi
+  needs="$(yq -r "${sel}.needs // \"\" | [.] | flatten | join(\",\")" "$wf")"
+  if [ "$needs" != "resolve-epic" ]; then
+    printf 'epic-rollup: needs is not resolve-epic: %s\n' "${needs:-<unset>}"
+  fi
+  cond="$(yq -r "${sel}.if // \"<unset>\"" "$wf")"
+  # A literal GitHub Actions expression, with an empty string in it.
+  want_cond="needs.resolve-epic.outputs.epic != ''"
+  if [ "$cond" != "$want_cond" ]; then
+    printf 'epic-rollup: the if: is not %s: %s\n' "$want_cond" "$cond"
+  fi
+  group="$(yq -r "${sel}.concurrency.group // \"<unset>\"" "$wf")"
+  # shellcheck disable=SC2016 # a literal GitHub Actions expression
+  if [ "$group" != 'rollup-${{ needs.resolve-epic.outputs.epic }}' ]; then
+    # shellcheck disable=SC2016 # a literal GitHub Actions expression
+    printf 'epic-rollup: the concurrency group is not rollup-${{ needs.resolve-epic.outputs.epic }}: %s\n' "$group"
+  fi
+  cancel="$(yq -r "${sel}.concurrency.\"cancel-in-progress\" | to_string" "$wf")"
+  if [ "$cancel" != "false" ]; then
+    printf 'epic-rollup: cancel-in-progress is not false: %s\n' "$cancel"
+  fi
+}
+
 # cd_violations <workflow file> — cd.yml's local cd-docs.yml call passes
 # secrets: inherit, which carries the App secrets from the automation
 # environment (epic vergil-project/.github#1384).
@@ -224,6 +268,7 @@ all_violations() {
   local dir="$1" entry wf job name needs results file names
   declare -A by_file=()
   for entry in "${reported[@]}"; do
+    # The last field keeps any `|` of an exact results expression.
     IFS='|' read -r wf job name needs results <<<"$entry"
     file="${dir}/${wf}"
     if [ ! -f "$file" ]; then
@@ -237,6 +282,7 @@ all_violations() {
     names="$(tr ',' '\n' <<<"${by_file[$wf]}" | sort | paste -sd, -)"
     names_violations "${dir}/${wf}" "$names" | sed "s|^|${wf}: |"
   done
+  epic_rollup_violations "${dir}/ops-epic-rollup.yml" | sed 's|^|ops-epic-rollup.yml: |'
   security_violations "${dir}/ops-github-config.yml" | sed 's|^|ops-github-config.yml: |'
   cd_violations "${dir}/cd.yml" | sed 's|^|cd.yml: |'
 }
@@ -300,6 +346,27 @@ case_fixtures() {
   expect_caught "fixture-concurrency-caught" ops-epic-rollup.yml \
     '.jobs.report.concurrency = {"group": "x", "cancel-in-progress": false}' \
     "ops-epic-rollup.yml: report: has a concurrency group"
+  expect_caught "fixture-superseded-results-dropped-caught" ops-epic-rollup.yml \
+    '(.jobs.report.steps[] | select(.uses == "./actions/ops/report")).with.results = "${{ needs.resolve-epic.result }},${{ needs.epic-rollup.result }}"' \
+    "ops-epic-rollup.yml: report: results is not \${{ (needs.epic-rollup.result == 'cancelled'"
+  expect_caught "fixture-report-needs-no-resolve-caught" ops-epic-rollup.yml \
+    '.jobs.report.needs = "epic-rollup"' \
+    "ops-epic-rollup.yml: report: needs is not resolve-epic,epic-rollup: epic-rollup"
+  expect_caught "fixture-rollup-cancel-in-progress-caught" ops-epic-rollup.yml \
+    '.jobs.epic-rollup.concurrency."cancel-in-progress" = true' \
+    "ops-epic-rollup.yml: epic-rollup: cancel-in-progress is not false: true"
+  expect_caught "fixture-rollup-no-group-caught" ops-epic-rollup.yml \
+    'del(.jobs.epic-rollup.concurrency)' \
+    "ops-epic-rollup.yml: epic-rollup: the concurrency group is not rollup-"
+  expect_caught "fixture-rollup-group-not-by-epic-caught" ops-epic-rollup.yml \
+    '.jobs.epic-rollup.concurrency.group = "rollup-all"' \
+    "ops-epic-rollup.yml: epic-rollup: the concurrency group is not rollup-\${{ needs.resolve-epic.outputs.epic }}: rollup-all"
+  expect_caught "fixture-rollup-no-epic-guard-caught" ops-epic-rollup.yml \
+    'del(.jobs.epic-rollup.if)' \
+    "ops-epic-rollup.yml: epic-rollup: the if: is not needs.resolve-epic.outputs.epic != '': <unset>"
+  expect_caught "fixture-no-resolve-epic-job-caught" ops-epic-rollup.yml \
+    'del(.jobs.resolve-epic)' \
+    "ops-epic-rollup.yml: no resolve-epic job"
   expect_caught "fixture-write-permission-caught" cd-docs.yml \
     '.jobs.report.permissions.contents = "write"' \
     "cd-docs.yml: report: permissions are not exactly contents: read"
