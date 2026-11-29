@@ -337,9 +337,9 @@ jobs:
   # `inactive_workflows.<path>` drift added by vergil-project/vergil-tooling#5226,
   # is reported to the operations queue by report-inactive-workflows below. A
   # workflow disabled for inactivity is not sensitive. Only that finding's
-  # yes/no goes out, through outputs.result: `failure` when the audit's only
-  # finding is a disabled workflow, `success` when it is clean or has only
-  # other drift. Any other failure, and any other drift, leaves the output
+  # yes/no goes out, through outputs.result: `failure` when the audit reports a
+  # workflow disabled for inactivity, whatever else it reports, and `success`
+  # when it reports none (clean, or only other drift). Any other failure leaves the output
   # unset (reported as skipped, so nothing is filed) and turns only this run
   # red. github-config stays unreported.
   # The token is read-only: the audit only reads the repository's settings,
@@ -403,10 +403,11 @@ jobs:
       # prints it: only the inactive-workflow lines are read, and the
       # stderr file is passed on. Exit 0 (clean) and 1 (findings) are normal;
       # any other exit, an unreadable workflow listing, or a finding with
-      # exit 0 fails the step. The result is `failure` only when the only
-      # finding is a disabled workflow, which is reported by its path alone,
-      # and `success` otherwise (clean, or only other drift, which is
-      # github-config's business and is never reported here).
+      # exit 0 fails the step. The result is `failure` whenever the audit
+      # reports a workflow disabled for inactivity, whatever else it reports,
+      # and that workflow is reported by its path alone. The result is
+      # `success` when the audit reports none (clean, or only other drift,
+      # which is github-config's business and is never reported here).
       - name: Check for workflows disabled for inactivity
         id: check
         shell: bash
