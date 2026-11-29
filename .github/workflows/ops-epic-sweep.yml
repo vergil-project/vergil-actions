@@ -107,9 +107,6 @@ jobs:
           # Names the automation App that vrg-epic-audit verifies (via
           # vergil-tooling's lib/automation_identity) before the automated --close.
           VRG_AUTOMATION_APP: ${{ vars.VRG_AUTOMATION_APP }}
-          # Authorizes the automated --close (the tool is otherwise human-only);
-          # see vrg-epic-audit _SWEEP_ENV.
-          VRG_EPIC_SWEEP: "1"
           # Pass the input through env, not inline ${{ }} in run: — that trips the
           # semgrep run-shell-injection rule (a workflow_call input is
           # caller-controlled). Reference it double-quoted as "$WINDOW_DAYS".
