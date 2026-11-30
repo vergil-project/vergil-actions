@@ -909,6 +909,8 @@
       
         
       
+        
+      
     
     
     
@@ -961,6 +963,34 @@
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/v2.1.103/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2.1.103
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
               
             
               
@@ -8231,6 +8261,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#bare-apt-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bare apt check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#action-test-suites" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -8439,6 +8480,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#bare-apt-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bare apt check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#action-test-suites" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -8621,6 +8673,24 @@ nightly workflow must have a job <code>&lt;name&gt;</code> whose <code>uses:</co
 <code>./.github/workflows/smoke-&lt;name&gt;.yml</code>. A job there that calls anything else
 fails too, and so does a nightly workflow without its <code>schedule</code> and
 <code>workflow_dispatch</code> triggers. See <a href="#nightly-harness-run">Nightly harness run</a>.</p>
+<h3 id="bare-apt-check">Bare apt check<a class="headerlink" href="#bare-apt-check" title="Permanent link">&para;</a></h3>
+<p>The sixth check, <code>scripts/bin/check-bare-apt</code>, fails naming each apt call that
+breaks the apt rules. It reads the tracked run: blocks of every workflow job,
+the run: steps of each <code>actions/**/action.yml</code>, and each shell script under
+<code>actions/</code>, skipping any <code>tests/</code> directory. It fails on five things: an
+<code>apt-get</code> in a containerised release job (the jobs <code>RELEASE_JOBS</code> names, such
+as <code>build-index</code> in <code>publish-index.yml</code>), including one reached through the
+local actions that job calls; a plain <code>apt</code> call, which must be <code>apt-get</code>; an
+<code>apt-get</code> call missing one of the five fail-fast options (<code>Acquire::Retries</code>,
+<code>Acquire::Retries::Delay</code>, <code>Acquire::http::Timeout</code>,
+<code>Acquire::https::Timeout</code>, <code>DPkg::Lock::Timeout</code>) unless its job declares
+<code>container:</code>; an <code>ALLOWED_GENERATED_APT</code> entry naming no tracked file; and a
+<code>RELEASE_JOBS</code> job missing from its tracked workflow. Options count when they
+are literal on the call or carried by the variable or array the call expands.
+The allow-list, at the top of the script, names the one generated apt script
+with no literal call to check (<code>actions/shared/setup/system-packages/install.sh</code>);
+an allow-listed file skips the plain-apt and missing-option rules only.
+Third-party actions are out of the release-job rule's reach.</p>
 <h3 id="action-test-suites">Action test suites<a class="headerlink" href="#action-test-suites" title="Permanent link">&para;</a></h3>
 <p><code>validate-custom</code> then runs every <code>*.test.sh</code> tracked in git directly in an
 <code>actions/**/tests/</code> directory, from the repo root as CI does, and fails

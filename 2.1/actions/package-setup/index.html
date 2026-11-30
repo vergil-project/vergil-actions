@@ -909,6 +909,8 @@
       
         
       
+        
+      
     
     
     
@@ -961,6 +963,34 @@
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/v2.1.103/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2.1.103
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
               
             
               
@@ -7099,10 +7129,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#job-timeouts-and-the-runner-host" class="md-nav__link">
+  <a href="#job-timeouts" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Job timeouts and the runner host
+        Job timeouts
       
     </span>
   </a>
@@ -8345,10 +8375,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#job-timeouts-and-the-runner-host" class="md-nav__link">
+  <a href="#job-timeouts" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Job timeouts and the runner host
+        Job timeouts
       
     </span>
   </a>
@@ -8487,15 +8517,10 @@ every PR that touches this action.</p>
 the <code>prod-pkg-ubuntu</code> image, so every apt call <code>vergil-tooling</code> makes during
 build and install-test inherits them. vergil-containers writes them, and
 checks them when it builds the image.</p>
-<h2 id="job-timeouts-and-the-runner-host">Job timeouts and the runner host<a class="headerlink" href="#job-timeouts-and-the-runner-host" title="Permanent link">&para;</a></h2>
-<p><code>package-sign</code> in <code>cd-release.yml</code> installs <code>rpm</code> and <code>gnupg</code> on the runner
-host itself, not in a container. It passes fail-fast options on the
-command line (<code>-o Acquire::Retries=3 -o Acquire::Retries::Delay=false
--o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20
--o DPkg::Lock::Timeout=60</code>). <code>Acquire::Retries::Delay "false"</code> avoids an apt
-2.4 to 2.8 deadlock after a mirror failover, in which the timeouts never fire
-(<a href="https://bugs.launchpad.net/ubuntu/+source/apt/+bug/2003851">LP #2003851</a>).
-Every package job also sets <code>timeout-minutes</code> as a backstop: <code>matrix</code> 5,
+<h2 id="job-timeouts">Job timeouts<a class="headerlink" href="#job-timeouts" title="Permanent link">&para;</a></h2>
+<p><code>package-sign</code> in <code>cd-release.yml</code> runs in the <code>&lt;prefix&gt;-base</code> image, which
+carries <code>rpm</code> and <code>gnupg</code> and installs nothing, so the apt options do not apply
+to it. Every package job also sets <code>timeout-minutes</code> as a backstop: <code>matrix</code> 5,
 <code>build</code> 30, <code>install-test</code> 15 and <code>evidence</code> 5 in <code>ci-package.yml</code>, and
 <code>package-matrix</code> 5, <code>package-build</code> 30 and <code>package-sign</code> 15 in
 <code>cd-release.yml</code>.</p>

@@ -909,6 +909,8 @@
       
         
       
+        
+      
     
     
     
@@ -961,6 +963,34 @@
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/v2.1.103/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2.1.103
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
               
             
               
@@ -7492,6 +7522,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#design-guard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design guard
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#release-build" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -8355,6 +8396,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#design-guard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design guard
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#release-build" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -8483,6 +8535,11 @@ only <code>language:</code>, and optionally <code>container-suffix:</code> as a 
 <td>Runs the repo's custom validator with <code>vrg-validate --check custom</code>, or logs that there is none (single-container job on the primary version — informational, gated through <code>quality / evidence</code>)</td>
 </tr>
 <tr>
+<td><code>design-guard</code></td>
+<td><code>&lt;caller&gt; / design-guard</code></td>
+<td>Runs <code>vrg-design-guard --base "origin/&lt;base&gt;"</code> on the PR head, checking the epic design files in an org <code>.github</code> (single-container job on the primary version, a no-op outside one and on non-PR events — informational, gated through <code>quality / evidence</code>; see <a href="#design-guard">Design guard</a>)</td>
+</tr>
+<tr>
 <td><code>lint / &lt;version&gt;</code></td>
 <td><code>&lt;caller&gt; / lint / &lt;version&gt;</code></td>
 <td>Language-specific linting (matrix-expanded — informational, not a required check)</td>
@@ -8500,7 +8557,7 @@ only <code>language:</code>, and optionally <code>container-suffix:</code> as a 
 <tr>
 <td><code>evidence</code></td>
 <td><code>quality / evidence</code></td>
-<td>Aggregate gate — <code>needs</code> the <code>common</code>, <code>custom</code>, <code>lint</code>, <code>typecheck</code> and <code>build</code> jobs, runs <code>if: always()</code>, and asserts each of the first four succeeded and that <code>build</code> matches the BUILD flag; a failed/skipped leg makes it <strong>fail red</strong> rather than skip. <strong>This stable, version-agnostic gate is the required check</strong> (see <a href="../../ci-gates/required-checks/">Required Checks</a>)</td>
+<td>Aggregate gate — <code>needs</code> the <code>common</code>, <code>custom</code>, <code>design-guard</code>, <code>lint</code>, <code>typecheck</code> and <code>build</code> jobs, runs <code>if: always()</code>, and asserts each of the first five succeeded and that <code>build</code> matches the BUILD flag; a failed/skipped leg makes it <strong>fail red</strong> rather than skip. <strong>This stable, version-agnostic gate is the required check</strong> (see <a href="../../ci-gates/required-checks/">Required Checks</a>)</td>
 </tr>
 </tbody>
 </table>
@@ -8567,6 +8624,28 @@ partial and bundled into <code>ci-evidence-quality</code> as <code>quality-custo
 <code>evidence</code> job needs <code>custom</code>, so a failed or skipped custom stage fails
 <code>quality / evidence</code> — there is no separate required check (epic
 <a href="https://github.com/vergil-project/.github/issues/488">vergil-project/.github#488</a>).</p>
+<h2 id="design-guard">Design guard<a class="headerlink" href="#design-guard" title="Permanent link">&para;</a></h2>
+<p>The <code>design-guard</code> job runs <code>vrg-design-guard --base "origin/&lt;base&gt;"</code> on the
+PR head, where <code>&lt;base&gt;</code> is the PR's base branch. It checks the epic design
+files in an org <code>.github</code> repository against that base (epic
+<a href="https://github.com/vergil-project/.github/issues/1919">vergil-project/.github#1919</a>,
+plan task 10). It checks out the PR head rather than the merge ref, with
+<code>fetch-depth: 0</code> so the base is reachable, and it runs on the same image as
+<code>custom</code>.</p>
+<p>The job declares no <code>permissions:</code> block of its own and uses the caller's token
+scope: a called job cannot request a permission its caller does not grant, and
+GitHub refuses to start the workflow if it tries. In an org <code>.github</code>, the
+epics' home, the guard needs <code>issues: read</code>, which that repository's <code>ci.yml</code>
+grants the quality job. In any other repository the guard passes as a no-op
+and does not use the token. It reads the trusted authors from the
+<code>VRG_TRUSTED_AUTHORS</code> repository variable, with no App token.</p>
+<p>The job passes as a no-op in two cases: in any repository with no <code>epics/</code>
+tree (every repository other than an org <code>.github</code>), and on any event other
+than <code>pull_request</code>. It prints why and exits 0.</p>
+<p>The <code>evidence</code> job needs <code>design-guard</code> and checks its result in the same
+RESULTS list as <code>common</code>, <code>custom</code>, <code>lint</code> and <code>typecheck</code>. A failed, errored
+or skipped guard therefore fails <code>quality / evidence</code>. There is no new
+required check and no ruleset change.</p>
 <h2 id="release-build">Release build<a class="headerlink" href="#release-build" title="Permanent link">&para;</a></h2>
 <p>The <code>build</code> job runs <code>vrg-validate --check build</code>, the language's build
 command, the same one the release job runs, so a build that would fail at
