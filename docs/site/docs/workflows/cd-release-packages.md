@@ -7,7 +7,7 @@ also builds, signs and attaches the repo's `.deb`/`.rpm` packages:
 | --- | -------- |
 | `package-matrix` | Always runs. `vrg-package check-unpublished --version <version>` first refuses the release if any package it would publish (same name, full version, arch and format) was already published by an earlier release; a repo without `[package]` passes. Then `vrg-package matrix --github-output --manifest packages-manifest.json` resolves the build cells and writes the release manifest, and [`package/image-prefix`](../actions/package-image-prefix.md) applies the caller's [`container-prefix`](#container-prefix) to each cell's image. For each `builder = "python"` package it resolves the `vergil-python` runtime once, and records it as `runtime` on that package's build cells and in the manifest's `runtimes` map. With several `[[package]]` entries, cell ids are package-qualified (`<name>--<id>`). |
 | `package-build / <cell>` | One job per build cell, on the cell's runner inside the cell's package toolchain image (`prod-pkg-ubuntu` or `prod-pkg-rhel`, or their `dev-pkg-` variants with [`container-prefix: dev`](#container-prefix)), set up with [`package/setup`](../actions/package-setup.md) as in `ci-package.yml`. It runs `vrg-package build --cell <cell> --runtime <runtime>` with the cell's recorded `runtime`, so every cell of a package builds on the same runtime. A cell without one (a non-python builder) passes an empty `--runtime`, never `null`. The packages are unsigned. |
-| `package-sign` | Declares the `package-signing` environment. Before signing anything it runs `vrg-package check-runtime --manifest packages-manifest.json --artifacts dist/packages`, which fails unless every `.deb` and `.rpm` of each `python` package depends on exactly the runtime the manifest records for that package (packages with no recorded runtime are not checked). It then signs every `.rpm` with the org signing subkey and verifies each signature, then attests the provenance of every package. |
+| `package-sign` | Declares the `package-signing` environment. It runs in the `<prefix>-base` image (`container-prefix` selects it, default `prod`), which already carries the rpm signing tools, so it installs nothing. Before signing anything it runs `vrg-package check-runtime --manifest packages-manifest.json --artifacts dist/packages`, which fails unless every `.deb` and `.rpm` of each `python` package depends on exactly the runtime the manifest records for that package (packages with no recorded runtime are not checked). It then signs every `.rpm` with the org signing subkey and verifies each signature, then attests the provenance of every package. |
 | `release` | Runs only if `package-sign` succeeded. It attaches the signed packages and `packages-manifest.json` to the Release, then dispatches `package-released` to `<owner>/packages`. |
 
 A re-published package version, a failed build cell, a mixed-runtime package
@@ -71,7 +71,7 @@ jobs:
 
 The `package-build` cells run on the images `vrg-package matrix` names,
 `ghcr.io/vergil-project/prod-pkg-<distro>:<version>`. The workflow's
-`container-prefix` input, which also picks the `release` job's image, applies
+`container-prefix` input, which also picks the images of the `release` job (the primary container image) and the `package-sign` job (`<prefix>-base`), applies
 to them too, by the same [`package/image-prefix`](../actions/package-image-prefix.md)
 action `ci-package.yml` uses: with `dev`, the `package-matrix` job rewrites
 the `prod-pkg-` start of each cell's image to `dev-pkg-`, so the release
