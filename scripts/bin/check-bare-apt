@@ -1,0 +1,947 @@
+#!/usr/bin/env bash
+# check-bare-apt — fail when an apt-get call in CI or a containerised release
+# job breaks the apt rules (vergil-project/vergil-actions#1488, epic
+# vergil-project/.github#1934).
+#
+# Usage: check-bare-apt [--allow-list-file <path>] <repo-root>
+#
+# Reads the tracked files only (git ls-files), skipping any path with a tests/
+# directory component:
+#   - the run: blocks of every job in .github/workflows/*.yml and *.yaml, with
+#     whether the job declares container: and the job's id;
+#   - the run: steps of every actions/**/action.yml and action.yaml;
+#   - every shell script under actions/ (*.sh, or a first line that is a sh or
+#     bash shebang).
+#
+# A call is an apt-get or apt word in command position: at the start of a
+# command, optionally after sudo (and its flags), env and NAME=value words. A
+# command starts at a line start or after && || ; | & ( ) then do else if elif
+# while until ! {. Backslash-continued lines are joined, a comment (an unquoted
+# # at a word start) is dropped, and a word inside a quoted string is not a
+# call. A command substitution is a command, even inside double quotes.
+#
+# The rules, each a distinct error reason:
+#   1. apt in a containerised release job: an apt-get in a job RELEASE_JOBS
+#      names that declares container:, in its run: blocks or in any local
+#      action it calls (uses: ./actions/...). The walk follows nested local
+#      uses and reads every shell script in each action's directory (tests/
+#      excluded). An allow-listed path reached that way fails too. Third-party
+#      actions are out of this rule's reach.
+#   2. plain apt; use apt-get: an apt call anywhere in scope.
+#   3. apt-get without <option>: an apt-get call missing one of the five
+#      fail-fast options (plan Global Constraints), unless its job declares
+#      container:. An option counts when it is literal on the call (-o KEY=VALUE
+#      or -oKEY=VALUE, the value a positive integer for four of them and false
+#      for Acquire::Retries::Delay), or when the call expands a variable or
+#      array (NAME, ${NAME}, ${NAME[@]}) whose assignment in the same run: block
+#      or script carries it. The first missing option is named.
+#   4. stale allow-list entry: an ALLOWED_GENERATED_APT entry names no tracked
+#      file.
+#   5. release job not found: a RELEASE_JOBS job is missing from its workflow,
+#      while that workflow is tracked.
+#
+# An allow-listed file skips rules 2 and 3 only. Rule 1 still applies to it.
+# The allow-list is ALLOWED_GENERATED_APT, or with --allow-list-file the
+# "<path>|<reason>" lines of that file, which only bare-apt.test.sh passes.
+# The check reads no environment variable for its lists.
+#
+# Needs yq (mikefarah v4).
+set -euo pipefail
+# Byte-wise text handling, so the scanner's substring reads are not locale
+# dependent.
+export LC_ALL=C
+
+# Secret-free generated apt calls the check cannot see, "<path>|<reason>".
+ALLOWED_GENERATED_APT=(
+	"actions/shared/setup/system-packages/install.sh|runs the apt script vrg-container-system-packages --install-script prints, which has no literal call to check"
+)
+# Release jobs rule 1 covers, "<workflow>|<job>" under .github/workflows/.
+RELEASE_JOBS=(
+	"publish-index.yml|build-index"
+	"cd-release.yml|package-sign"
+)
+# The five fail-fast options, in the order a missing one is named.
+FF_KEYS=(
+	"Acquire::Retries"
+	"Acquire::Retries::Delay"
+	"Acquire::http::Timeout"
+	"Acquire::https::Timeout"
+	"DPkg::Lock::Timeout"
+)
+FF_RES=(
+	'^Acquire::Retries=[1-9][0-9]*$'
+	'^Acquire::Retries::Delay=false$'
+	'^Acquire::http::Timeout=[1-9][0-9]*$'
+	'^Acquire::https::Timeout=[1-9][0-9]*$'
+	'^DPkg::Lock::Timeout=[1-9][0-9]*$'
+)
+# The yq programs, one row per step, tab-separated. A run: row is
+# R, job (or "-" for an action), container flag, the line of the run: node,
+# 1 when its text starts on the next line (literal or folded), the base64
+# text. A uses: row is U, job, container flag, the value. Each program has one
+# branch: yq drops the rows of a later comma branch after an earlier branch
+# that yields nothing.
+WF_RUN_PROGRAM="$(cat <<'EOF'
+(.jobs // {}) | to_entries | .[] | .key as $id | (.value | has("container")) as $c | (.value.steps // [])[] | select(has("run")) | ["R", $id, $c, (.run | line), (if (.run | style) == "literal" or (.run | style) == "folded" then 1 else 0 end), (.run | @base64)] | @tsv
+EOF
+)"
+WF_USES_PROGRAM="$(cat <<'EOF'
+(.jobs // {}) | to_entries | .[] | .key as $id | (.value | has("container")) as $c | (.value.steps // [])[] | select(has("uses")) | ["U", $id, $c, .uses] | @tsv
+EOF
+)"
+ACT_RUN_PROGRAM="$(cat <<'EOF'
+(.runs.steps // [])[] | select(has("run")) | ["R", "-", "false", (.run | line), (if (.run | style) == "literal" or (.run | style) == "folded" then 1 else 0 end), (.run | @base64)] | @tsv
+EOF
+)"
+ACT_USES_PROGRAM="$(cat <<'EOF'
+(.runs.steps // [])[] | select(has("uses")) | ["U", "-", "false", .uses] | @tsv
+EOF
+)"
+
+usage() {
+	echo "usage: check-bare-apt [--allow-list-file <path>] <repo-root>" >&2
+	exit 2
+}
+
+allow_file=""
+if [[ "${1:-}" == "--allow-list-file" ]]; then
+	if [[ $# -lt 2 ]]; then
+		usage
+	fi
+	allow_file="$2"
+	shift 2
+fi
+if [[ "$#" -ne 1 ]]; then
+	usage
+fi
+root="$1"
+
+if ! command -v yq >/dev/null 2>&1; then
+	echo "ERROR: check-bare-apt needs yq (mikefarah v4) on PATH" >&2
+	exit 1
+fi
+if ! tracked="$(git -C "$root" -c core.quotePath=false ls-files)"; then
+	echo "ERROR: could not list the files tracked in git" >&2
+	exit 1
+fi
+
+allow=("${ALLOWED_GENERATED_APT[@]}")
+if [[ -n "$allow_file" ]]; then
+	if [[ ! -f "$allow_file" ]]; then
+		echo "ERROR: --allow-list-file: no such file: $allow_file" >&2
+		exit 1
+	fi
+	allow=()
+	while IFS= read -r line || [[ -n "$line" ]]; do
+		if [[ -n "$line" ]]; then
+			allow+=("$line")
+		fi
+	done <"$allow_file"
+fi
+
+rc=0
+checked=0
+allowed_n=0
+
+# err <message> — print one ERROR line on stderr and fail the run.
+err() {
+	echo "ERROR: $*" >&2
+	rc=1
+}
+
+# is_tracked <path> — whether git tracks <path>.
+is_tracked() {
+	grep -qxF -- "$1" <<<"$tracked"
+}
+
+# yq_map <file> — whether <file> parses as a YAML mapping.
+yq_map() {
+	yq -e 'tag == "!!map"' "$1" >/dev/null 2>&1
+}
+
+# is_allowed <path> — whether <path> is on the allow-list.
+is_allowed() {
+	local e
+	for e in "${allow[@]+"${allow[@]}"}"; do
+		if [[ "${e%%|*}" == "$1" ]]; then
+			return 0
+		fi
+	done
+	return 1
+}
+
+# is_release <workflow path> <job> — whether RELEASE_JOBS names that job.
+is_release() {
+	local e="${1##*/}|$2" r
+	for r in "${RELEASE_JOBS[@]}"; do
+		if [[ "$r" == "$e" ]]; then
+			return 0
+		fi
+	done
+	return 1
+}
+
+# is_shell_script <path> — a *.sh file, or a file whose first line is a sh or
+# bash shebang.
+is_shell_script() {
+	local first
+	if [[ "$1" == *.sh ]]; then
+		return 0
+	fi
+	if [[ ! -f "$root/$1" ]]; then
+		err "$1: tracked file is missing from the working tree"
+		return 1
+	fi
+	first="$(head -n 1 -- "$root/$1")"
+	[[ "$first" =~ ^#!([^[:space:]]*/)?(env[[:space:]]+)?(ba)?sh([[:space:]]|$) ]]
+}
+
+# fast_key <option text> — print the key of a fail-fast option <option text>
+# (KEY=VALUE), if it is one.
+fast_key() {
+	local k
+	for k in "${!FF_KEYS[@]}"; do
+		if [[ "$1" =~ ${FF_RES[k]} ]]; then
+			echo "${FF_KEYS[k]}"
+			return 0
+		fi
+	done
+	return 0
+}
+
+# opt_keys — read words, one per line, on stdin; print the key of each -o
+# option among them, one per line.
+opt_keys() {
+	local w expect=0
+	while IFS= read -r w; do
+		if (( expect )); then
+			expect=0
+			fast_key "$w"
+		elif [[ "$w" == "-o" ]]; then
+			expect=1
+		elif [[ "$w" == -o* ]]; then
+			fast_key "${w#-o}"
+		fi
+	done
+	return 0
+}
+
+# analyze_shell — read shell text on stdin and print one line per apt or
+# apt-get call: "<name> <line> <missing>". name is apt or apt-get, line is
+# the line of the command word in the text, and missing is the first
+# fail-fast option the call lacks, or "-" when it has all five.
+#
+# The helpers tok_* and ov_* below read and write this function's locals
+# through bash's dynamic scope.
+analyze_shell() {
+	local text n i j c nx prev name top ntok k t w m m2 v key keys have missing args avars re
+	local ov="" pfx="" skip=0 at=1 q="" word="" inword=0 wvars="" wline=1 line=1
+	local -a stk=() ttype=() ttext=() tline=() tvars=()
+	text="$(cat)"
+	n=${#text}
+
+	# Tokenize: W word (text with quotes removed, wvars the variables it
+	# expands), O operator, A array assignment start (NAME=( ), E array end.
+	i=0
+	while (( i < n )); do
+		c="${text:i:1}"
+		if [[ "$q" == s ]]; then
+			if [[ "$c" == "'" ]]; then
+				q=""
+			else
+				word+="$c"
+			fi
+			if [[ "$c" == $'\n' ]]; then
+				line=$((line + 1))
+			fi
+			i=$((i + 1))
+			continue
+		fi
+		if [[ "$c" == $'\n' ]]; then
+			line=$((line + 1))
+			if [[ "$q" == d ]]; then
+				tok_mark
+				word+=$'\n'
+			else
+				tok_top
+				if [[ "$top" == R ]]; then
+					tok_flush
+				else
+					tok_op ";"
+				fi
+			fi
+			i=$((i + 1))
+			continue
+		fi
+		if [[ "$c" == "\\" ]]; then
+			nx="${text:i+1:1}"
+			if [[ "$nx" == $'\n' ]]; then
+				line=$((line + 1))
+				i=$((i + 2))
+				continue
+			fi
+			tok_mark
+			if [[ "$q" == d ]]; then
+				case "$nx" in
+				'$' | '`' | '"' | "\\")
+					word+="$nx"
+					i=$((i + 2))
+					;;
+				*)
+					word+="\\"
+					i=$((i + 1))
+					;;
+				esac
+			else
+				word+="$nx"
+				i=$((i + 2))
+			fi
+			continue
+		fi
+		if [[ "$c" == '$' ]]; then
+			nx="${text:i+1:1}"
+			if [[ "$nx" == "(" ]]; then
+				tok_op "("
+				stk+=("P$q")
+				q=""
+				i=$((i + 2))
+				continue
+			fi
+			tok_mark
+			if [[ "$nx" == "{" ]]; then
+				j=$((i + 2))
+				name=""
+				while [[ "${text:j:1}" =~ ^[A-Za-z0-9_]$ ]]; do
+					name+="${text:j:1}"
+					j=$((j + 1))
+				done
+				while (( j < n )) && [[ "${text:j:1}" != "}" ]]; do
+					j=$((j + 1))
+				done
+				i=$((j + 1))
+				wvars+=" $name"
+			elif [[ "$nx" =~ ^[A-Za-z_]$ ]]; then
+				j=$((i + 1))
+				name=""
+				while [[ "${text:j:1}" =~ ^[A-Za-z0-9_]$ ]]; do
+					name+="${text:j:1}"
+					j=$((j + 1))
+				done
+				i=$j
+				wvars+=" $name"
+			else
+				word+='$'
+				i=$((i + 1))
+			fi
+			continue
+		fi
+		if [[ "$c" == '`' ]]; then
+			tok_top
+			if [[ "$top" == B* ]]; then
+				tok_op ")"
+				tok_pop
+				q="${top:1}"
+			else
+				tok_op "("
+				stk+=("B$q")
+				q=""
+			fi
+			i=$((i + 1))
+			continue
+		fi
+		if [[ "$c" == '"' ]]; then
+			tok_mark
+			if [[ "$q" == d ]]; then
+				q=""
+			else
+				q=d
+			fi
+			i=$((i + 1))
+			continue
+		fi
+		if [[ "$q" == d ]]; then
+			tok_mark
+			word+="$c"
+			i=$((i + 1))
+			continue
+		fi
+		if [[ "$c" == "'" ]]; then
+			tok_mark
+			q=s
+			i=$((i + 1))
+			continue
+		fi
+		if [[ "$c" == " " || "$c" == $'\t' ]]; then
+			tok_flush
+			i=$((i + 1))
+			continue
+		fi
+		if [[ "$c" == "#" && "$inword" -eq 0 ]]; then
+			j=$i
+			while (( j < n )) && [[ "${text:j:1}" != $'\n' ]]; do
+				j=$((j + 1))
+			done
+			i=$j
+			continue
+		fi
+		case "$c" in
+		'&')
+			nx="${text:i+1:1}"
+			prev=""
+			if (( i > 0 )); then
+				prev="${text:i-1:1}"
+			fi
+			if [[ "$nx" == "&" ]]; then
+				tok_op "&&"
+				i=$((i + 2))
+			elif [[ "$prev" == ">" || "$prev" == "<" || "$nx" == ">" ]]; then
+				tok_mark
+				word+="&"
+				i=$((i + 1))
+			else
+				tok_op "&"
+				i=$((i + 1))
+			fi
+			;;
+		'|')
+			if [[ "${text:i+1:1}" == "|" ]]; then
+				tok_op "||"
+				i=$((i + 2))
+			else
+				tok_op "|"
+				i=$((i + 1))
+			fi
+			;;
+		';')
+			tok_op ";"
+			i=$((i + 1))
+			;;
+		'(')
+			re='^[A-Za-z_][A-Za-z0-9_]*\+?=$'
+			if [[ "$inword" -eq 1 && "$word" =~ $re ]]; then
+				name="${word%=}"
+				name="${name%+}"
+				word=""
+				inword=0
+				wvars=""
+				ttype+=(A)
+				ttext+=("$name")
+				tline+=("$line")
+				tvars+=("")
+				stk+=("R")
+				q=""
+			else
+				tok_op "("
+				stk+=("S$q")
+				q=""
+			fi
+			i=$((i + 1))
+			;;
+		')')
+			tok_top
+			if [[ "$top" == R ]]; then
+				tok_flush
+				ttype+=(E)
+				ttext+=("")
+				tline+=("$line")
+				tvars+=("")
+				tok_pop
+			else
+				tok_op ")"
+				if [[ -n "$top" ]]; then
+					tok_pop
+					q="${top:1}"
+				fi
+			fi
+			i=$((i + 1))
+			;;
+		*)
+			tok_mark
+			word+="$c"
+			i=$((i + 1))
+			;;
+		esac
+	done
+	tok_flush
+
+	# Pass 1: the fail-fast options each assignment carries, by name.
+	ntok=${#ttype[@]}
+	re='^([A-Za-z_][A-Za-z0-9_]*)\+?=(.*)$'
+	k=0
+	while (( k < ntok )); do
+		t="${ttype[k]}"
+		if [[ "$t" == A ]]; then
+			name="${ttext[k]}"
+			args=""
+			k=$((k + 1))
+			while (( k < ntok )) && [[ "${ttype[k]}" != E ]]; do
+				if [[ "${ttype[k]}" == W ]]; then
+					args+="${ttext[k]}"$'\n'
+				fi
+				k=$((k + 1))
+			done
+			ov_add "$name" <<<"$args"
+		elif [[ "$t" == W && "${ttext[k]}" =~ $re ]]; then
+			name="${BASH_REMATCH[1]}"
+			args="${BASH_REMATCH[2]//[[:space:]]/$'\n'}"
+			ov_add "$name" <<<"$args"
+		fi
+		k=$((k + 1))
+	done
+
+	# Pass 2: the calls. at=1 where a command may start.
+	k=0
+	while (( k < ntok )); do
+		t="${ttype[k]}"
+		if [[ "$t" == O ]]; then
+			case "${ttext[k]}" in
+			'&&' | '||' | ';' | '|' | '&' | '(' | ')')
+				at=1
+				pfx=""
+				skip=0
+				;;
+			esac
+		elif [[ "$t" == A ]]; then
+			while (( k < ntok )) && [[ "${ttype[k]}" != E ]]; do
+				k=$((k + 1))
+			done
+		elif [[ "$t" == W && "$at" -eq 1 ]]; then
+			w="${ttext[k]}"
+			if (( skip )); then
+				skip=0
+			elif [[ "$w" =~ ^[A-Za-z_][A-Za-z0-9_]*\+?= ]]; then
+				:
+			elif [[ "$w" == sudo || "$w" == env ]]; then
+				pfx="$w"
+			elif [[ -n "$pfx" && "$w" == -* ]]; then
+				case "$pfx:$w" in
+				sudo:-[ughprtUC] | env:-[uC])
+					skip=1
+					;;
+				esac
+			elif [[ "$w" == "then" || "$w" == "do" || "$w" == "else" || "$w" == "if" || "$w" == "elif" || "$w" == "while" || "$w" == "until" || "$w" == "!" || "$w" == "{" ]]; then
+				:
+			else
+				name="${w##*/}"
+				pfx=""
+				at=0
+				if [[ "$name" == apt || "$name" == apt-get ]]; then
+					args=""
+					avars=""
+					m2=$((k + 1))
+					while (( m2 < ntok )) && [[ "${ttype[m2]}" == W ]]; do
+						args+="${ttext[m2]}"$'\n'
+						avars+=" ${tvars[m2]}"
+						m2=$((m2 + 1))
+					done
+					missing="-"
+					if [[ "$name" == apt-get ]]; then
+						have=" "
+						keys="$(opt_keys <<<"$args")"
+						while IFS= read -r key; do
+							if [[ -n "$key" ]]; then
+								have+="$key "
+							fi
+						done <<<"$keys"
+						for v in $avars; do
+							keys="$(ov_keys "$v")"
+							while IFS= read -r key; do
+								if [[ -n "$key" ]]; then
+									have+="$key "
+								fi
+							done <<<"$keys"
+						done
+						for ((m = 0; m < ${#FF_KEYS[@]}; m++)); do
+							case "$have" in
+							*" ${FF_KEYS[m]} "*) ;;
+							*)
+								missing="${FF_KEYS[m]}"
+								break
+								;;
+							esac
+						done
+					fi
+					printf '%s %s %s\n' "$name" "${tline[k]}" "$missing"
+				fi
+			fi
+		fi
+		k=$((k + 1))
+	done
+	return 0
+}
+
+# tok_mark — begin a word at the current line, unless one is open.
+tok_mark() {
+	if (( ! inword )); then
+		inword=1
+		wline=$line
+	fi
+}
+
+# tok_flush — end the open word, if any, as a W token.
+tok_flush() {
+	if (( inword )); then
+		ttype+=(W)
+		ttext+=("$word")
+		tline+=("$wline")
+		tvars+=("$wvars")
+	fi
+	word=""
+	inword=0
+	wvars=""
+}
+
+# tok_op <operator> — end the open word and add an O token.
+tok_op() {
+	tok_flush
+	ttype+=(O)
+	ttext+=("$1")
+	tline+=("$line")
+	tvars+=("")
+}
+
+# tok_top — set top to the innermost open construct: P or B (a command
+# substitution), S (a subshell), R (an array body), or empty.
+tok_top() {
+	top=""
+	if (( ${#stk[@]} > 0 )); then
+		top="${stk[${#stk[@]}-1]}"
+	fi
+}
+
+# tok_pop — close the innermost open construct, restoring its quote mode.
+tok_pop() {
+	unset "stk[${#stk[@]}-1]"
+}
+
+# ov_add <name> — read words, one per line, on stdin; record the fail-fast
+# options they carry as assigned to <name>.
+ov_add() {
+	local name="$1" keys key
+	keys="$(opt_keys)"
+	while IFS= read -r key; do
+		if [[ -n "$key" ]]; then
+			ov+="$name $key"$'\n'
+		fi
+	done <<<"$keys"
+}
+
+# ov_keys <name> — the fail-fast keys assigned to <name>, one per line.
+ov_keys() {
+	local e
+	while IFS= read -r e; do
+		if [[ "${e%% *}" == "$1" ]]; then
+			echo "${e#* }"
+		fi
+	done <<<"$ov"
+	return 0
+}
+
+# check_block <path> <base> <text> <container 0|1> <release 0|1> <allowed 0|1>
+# <job> — rules 1 (direct), 2 and 3 for one run: block or one script. <base>
+# is the line of the text's first line in <path>.
+check_block() {
+	local path="$1" base="$2" text="$3" container="$4" release="$5" allowed="$6" job="$7"
+	local out name tl missing abs
+	if [[ "$text" != *apt* ]]; then
+		return 0
+	fi
+	out="$(analyze_shell <<<"$text")"
+	while read -r name tl missing; do
+		if [[ -z "$name" ]]; then
+			continue
+		fi
+		abs=$((base + tl - 1))
+		if [[ "$name" == apt ]]; then
+			if [[ "$allowed" -eq 0 ]]; then
+				err "$path:$abs: plain apt; use apt-get"
+			fi
+		else
+			if [[ "$release" -eq 1 ]]; then
+				err "$path:$abs: apt in a containerised release job (job $job)"
+			fi
+			if [[ "$allowed" -eq 0 && "$container" -eq 0 && "$missing" != - ]]; then
+				err "$path:$abs: apt-get without $missing"
+			fi
+		fi
+	done <<<"$out"
+	return 0
+}
+
+# reached_apt <file> <base> <text> <workflow> <job> <action dir> — rule 1 for
+# the apt-get calls in one text a containerised release job reaches.
+reached_apt() {
+	local f="$1" base="$2" text="$3" wf="$4" job="$5" dir="$6" out name tl missing
+	if [[ "$text" != *apt* ]]; then
+		return 0
+	fi
+	out="$(analyze_shell <<<"$text")"
+	while read -r name tl missing; do
+		if [[ "$name" == apt-get ]]; then
+			err "$f:$((base + tl - 1)): apt in a containerised release job (job $job of $wf, reached through $dir)"
+		fi
+	done <<<"$out"
+	return 0
+}
+
+# walk_release <workflow path> <job> <queue> — rule 1 through the local
+# actions a containerised release job calls. <queue> holds the action
+# directories, one per line; nested local uses join it.
+walk_release() {
+	local wf="$1" job="$2" queue="$3" dir af rows uses kind ln off b64 text flagged f
+	local seen_dirs=$'\n' seen_files=$'\n'
+	while [[ -n "$queue" ]]; do
+		dir="${queue%%$'\n'*}"
+		queue="${queue#*$'\n'}"
+		if [[ -z "$dir" || "$seen_dirs" == *$'\n'"$dir"$'\n'* ]]; then
+			continue
+		fi
+		seen_dirs+="$dir"$'\n'
+		af=""
+		if is_tracked "$dir/action.yml"; then
+			af="$dir/action.yml"
+		elif is_tracked "$dir/action.yaml"; then
+			af="$dir/action.yaml"
+		fi
+		if [[ -z "$af" ]]; then
+			err "$dir: local action has no action.yml or action.yaml (called by job $job of $wf)"
+			continue
+		fi
+		if ! yq_map "$root/$af"; then
+			err "$af: (action): does not parse as a YAML mapping"
+			continue
+		fi
+		if ! rows="$(yq -r "$ACT_RUN_PROGRAM" "$root/$af")"; then
+			err "$af: (action): could not read its run: steps"
+			continue
+		fi
+		if ! uses="$(yq -r "$ACT_USES_PROGRAM" "$root/$af")"; then
+			err "$af: (action): could not read its uses: steps"
+			continue
+		fi
+		seen_files+="$af"$'\n'
+		flagged=0
+		if is_allowed "$af"; then
+			err "$af:1: apt in a containerised release job (job $job of $wf, reached through $dir; allow-listed file)"
+			flagged=1
+		fi
+		while IFS=$'\t' read -r kind _ _ ln off b64; do
+			if [[ "$kind" != R || "$flagged" -eq 1 ]]; then
+				continue
+			fi
+			if ! text="$(printf '%s' "$b64" | base64 -d)"; then
+				err "$af: (action): could not decode a run: step"
+				continue
+			fi
+			reached_apt "$af" $((ln + off)) "$text" "$wf" "$job" "$dir"
+		done <<<"$rows"
+		while IFS=$'\t' read -r kind _ _ ln; do
+			case "$ln" in
+			./actions/*)
+				queue+="${ln#./}"$'\n'
+				;;
+			esac
+		done <<<"$uses"
+		while IFS= read -r f; do
+			if [[ -z "$f" || "$f" != "$dir/"* ]]; then
+				continue
+			fi
+			if [[ "$seen_files" == *$'\n'"$f"$'\n'* ]]; then
+				continue
+			fi
+			seen_files+="$f"$'\n'
+			if is_allowed "$f"; then
+				err "$f:1: apt in a containerised release job (job $job of $wf, reached through $dir; allow-listed file)"
+				continue
+			fi
+			text="$(<"$root/$f")"
+			reached_apt "$f" 1 "$text" "$wf" "$job" "$dir"
+		done <<<"$script_paths"
+	done
+	return 0
+}
+
+# Sort the tracked files this check reads, by kind, one path per line.
+wf_paths=""
+act_paths=""
+script_paths=""
+while IFS= read -r p; do
+	if [[ -z "$p" ]]; then
+		continue
+	fi
+	if [[ "$p" =~ (^|/)tests/ ]]; then
+		continue
+	fi
+	if [[ "$p" =~ ^\.github/workflows/[^/]+\.ya?ml$ ]]; then
+		wf_paths+="$p"$'\n'
+	elif [[ "$p" =~ ^actions/ ]]; then
+		if [[ "$p" =~ ^actions/(.*/)?action\.ya?ml$ ]]; then
+			act_paths+="$p"$'\n'
+		elif is_shell_script "$p"; then
+			script_paths+="$p"$'\n'
+		fi
+	fi
+done <<<"$tracked"
+
+# Rule 4: each allow-list entry names a tracked file.
+for e in "${allow[@]+"${allow[@]}"}"; do
+	if [[ -z "$e" ]]; then
+		continue
+	fi
+	p="${e%%|*}"
+	if [[ "$e" != *"|"* || -z "$p" || -z "${e#*|}" ]]; then
+		err "$e: malformed allow-list entry; want <path>|<reason>"
+		continue
+	fi
+	if ! is_tracked "$p"; then
+		err "$p: stale allow-list entry"
+	fi
+done
+
+# Rule 5: each release job is in its tracked workflow.
+for e in "${RELEASE_JOBS[@]}"; do
+	wfname="${e%%|*}"
+	job="${e#*|}"
+	path=".github/workflows/$wfname"
+	if ! is_tracked "$path"; then
+		continue
+	fi
+	if ! found="$(J="$job" yq -r '(.jobs // {}) | has(strenv(J))' "$root/$path")"; then
+		err "$path: could not read its jobs"
+		continue
+	fi
+	if [[ "$found" != true ]]; then
+		err "$path: release job not found: $job"
+	fi
+done
+
+# Workflows: rules 1 (direct and through local actions), 2 and 3.
+while IFS= read -r wf; do
+	if [[ -z "$wf" ]]; then
+		continue
+	fi
+	if [[ ! -f "$root/$wf" ]]; then
+		err "$wf: (workflow): tracked workflow is missing from the working tree"
+		continue
+	fi
+	if ! yq_map "$root/$wf"; then
+		err "$wf: (workflow): does not parse as a YAML mapping"
+		continue
+	fi
+	if ! rows="$(yq -r "$WF_RUN_PROGRAM" "$root/$wf")"; then
+		err "$wf: (workflow): could not read its run: steps"
+		continue
+	fi
+	if ! use_rows="$(yq -r "$WF_USES_PROGRAM" "$root/$wf")"; then
+		err "$wf: (workflow): could not read its uses: steps"
+		continue
+	fi
+	allowed=0
+	if is_allowed "$wf"; then
+		allowed=1
+		allowed_n=$((allowed_n + 1))
+	else
+		checked=$((checked + 1))
+	fi
+	while IFS=$'\t' read -r kind job cont ln off b64; do
+		if [[ -z "$kind" ]]; then
+			continue
+		fi
+		if ! text="$(printf '%s' "$b64" | base64 -d)"; then
+			err "$wf: $job: could not decode a run: block"
+			continue
+		fi
+		container=0
+		release=0
+		if [[ "$cont" == true ]]; then
+			container=1
+			if is_release "$wf" "$job"; then
+				release=1
+			fi
+		fi
+		check_block "$wf" $((ln + off)) "$text" "$container" "$release" "$allowed" "$job"
+	done <<<"$rows"
+
+	# Rule 1 through local actions: each release job's ./actions/ uses.
+	wfname="${wf##*/}"
+	for e in "${RELEASE_JOBS[@]}"; do
+		if [[ "${e%%|*}" != "$wfname" ]]; then
+			continue
+		fi
+		job="${e#*|}"
+		queue=""
+		while IFS=$'\t' read -r ukind ujob ucont uses; do
+			if [[ "$ukind" == U && "$ujob" == "$job" && "$ucont" == true ]]; then
+				case "$uses" in
+				./actions/*)
+					queue+="${uses#./}"$'\n'
+					;;
+				esac
+			fi
+		done <<<"$use_rows"
+		if [[ -n "$queue" ]]; then
+			walk_release "$wf" "$job" "$queue"
+		fi
+	done
+done <<<"$wf_paths"
+
+# Local action files: rules 2 and 3 for their run: steps.
+while IFS= read -r af; do
+	if [[ -z "$af" ]]; then
+		continue
+	fi
+	if [[ ! -f "$root/$af" ]]; then
+		err "$af: (action): tracked action is missing from the working tree"
+		continue
+	fi
+	if ! yq_map "$root/$af"; then
+		err "$af: (action): does not parse as a YAML mapping"
+		continue
+	fi
+	if ! rows="$(yq -r "$ACT_RUN_PROGRAM" "$root/$af")"; then
+		err "$af: (action): could not read its run: steps"
+		continue
+	fi
+	allowed=0
+	if is_allowed "$af"; then
+		allowed=1
+		allowed_n=$((allowed_n + 1))
+	else
+		checked=$((checked + 1))
+	fi
+	while IFS=$'\t' read -r kind job cont ln off b64; do
+		if [[ "$kind" != R ]]; then
+			continue
+		fi
+		if ! text="$(printf '%s' "$b64" | base64 -d)"; then
+			err "$af: (action): could not decode a run: step"
+			continue
+		fi
+		check_block "$af" $((ln + off)) "$text" 0 0 "$allowed" "-"
+	done <<<"$rows"
+done <<<"$act_paths"
+
+# Shell scripts under actions/: rules 2 and 3.
+while IFS= read -r s; do
+	if [[ -z "$s" ]]; then
+		continue
+	fi
+	if [[ ! -f "$root/$s" ]]; then
+		err "$s: tracked file is missing from the working tree"
+		continue
+	fi
+	allowed=0
+	if is_allowed "$s"; then
+		allowed=1
+		allowed_n=$((allowed_n + 1))
+	else
+		checked=$((checked + 1))
+	fi
+	text="$(<"$root/$s")"
+	check_block "$s" 1 "$text" 0 0 "$allowed" "-"
+done <<<"$script_paths"
+
+if [[ "$rc" -eq 0 ]]; then
+	echo "Bare apt check: $checked files OK, $allowed_n allow-listed"
+fi
+exit "$rc"
