@@ -28,7 +28,8 @@ ALL_OPTS="-o Acquire::Retries=3 -o Acquire::Retries::Delay=false -o Acquire::htt
 # An apt_opts array holding the five options, and the two calls that expand
 # it. The file this worktree starts from has no such array, so this copy is
 # written to the same shape.
-CD_APT='apt_opts=(
+CD_APT="$(cat <<'EOF'
+apt_opts=(
   -o Acquire::Retries=3
   -o Acquire::Retries::Delay=false
   -o Acquire::http::Timeout=20
@@ -36,7 +37,9 @@ CD_APT='apt_opts=(
   -o DPkg::Lock::Timeout=60
 )
 sudo apt-get update "${apt_opts[@]}"
-sudo apt-get install -y "${apt_opts[@]}" x'
+sudo apt-get install -y "${apt_opts[@]}" x
+EOF
+)"
 CD_APT_NO_LOCK="$(sed '/DPkg::Lock/d' <<<"$CD_APT")"
 
 # new_repo <name> — an empty scratch git repo. Prints its path.
@@ -66,7 +69,8 @@ wf() {
 		img="    container: $4
 "
 	fi
-	body="$(sed 's/^/          /' <<<"$5")"
+	local ind="          "
+	body="$ind${5//$'\n'/$'\n'$ind}"
 	put "$1" "$2" "name: test
 on: push
 jobs:
@@ -123,7 +127,8 @@ run_case "array_missing_option_fails" 1 "$repo" \
 	"apt-get without DPkg::Lock::Timeout"
 
 repo=$(new_repo var-elsewhere)
-put "$repo" .github/workflows/ci.yml 'name: test
+put "$repo" .github/workflows/ci.yml "$(cat <<'EOF'
+name: test
 on: push
 jobs:
   build:
@@ -132,7 +137,9 @@ jobs:
       - name: options
         run: apt_opts=(-o Acquire::Retries=3 -o Acquire::Retries::Delay=false -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -o DPkg::Lock::Timeout=60)
       - name: install
-        run: sudo apt-get install -y "${other[@]}" x'
+        run: sudo apt-get install -y "${other[@]}" x
+EOF
+)"
 run_case "variable_defined_elsewhere_fails" 1 "$repo" \
 	".github/workflows/ci.yml:" "apt-get without Acquire::Retries"
 
@@ -206,13 +213,16 @@ runs:
   using: composite
   steps:
     - uses: ./actions/y'
-put "$repo" actions/y/action.yml 'name: y
+put "$repo" actions/y/action.yml "$(cat <<'EOF'
+name: y
 description: y
 runs:
   using: composite
   steps:
     - shell: bash
-      run: bash "$GITHUB_ACTION_PATH/run.sh"'
+      run: bash "$GITHUB_ACTION_PATH/run.sh"
+EOF
+)"
 put "$repo" actions/y/run.sh "#!/usr/bin/env bash
 sudo apt-get install -y $ALL_OPTS x"
 run_case "release_job_nested_action_script_fails" 1 "$repo" \
@@ -227,13 +237,16 @@ jobs:
     container: ghcr.io/vergil-project/prod-base:latest
     steps:
       - uses: ./actions/shared/setup/system-packages'
-put "$repo" actions/shared/setup/system-packages/action.yml 'name: system-packages
+put "$repo" actions/shared/setup/system-packages/action.yml "$(cat <<'EOF'
+name: system-packages
 description: x
 runs:
   using: composite
   steps:
     - shell: bash
-      run: bash "$GITHUB_ACTION_PATH/install.sh"'
+      run: bash "$GITHUB_ACTION_PATH/install.sh"
+EOF
+)"
 put "$repo" actions/shared/setup/system-packages/install.sh '#!/usr/bin/env bash
 vrg-container-system-packages --install-script'
 run_case "release_job_allow_listed_action_fails" 1 "$repo" \
@@ -276,8 +289,11 @@ env DEBIAN_FRONTEND=noninteractive apt-get update'
 run_case "env_prefix_fails" 1 "$repo" "actions/x/run.sh:2: apt-get without Acquire::Retries"
 
 repo=$(new_repo substitution)
-put "$repo" actions/x/run.sh '#!/usr/bin/env bash
-echo "$(apt-get update)"'
+put "$repo" actions/x/run.sh "$(cat <<'EOF'
+#!/usr/bin/env bash
+echo "$(apt-get update)"
+EOF
+)"
 run_case "substitution_in_quotes_fails" 1 "$repo" "actions/x/run.sh:2: apt-get without Acquire::Retries"
 
 repo=$(new_repo allow-listed)

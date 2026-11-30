@@ -81,10 +81,22 @@ FF_RES=(
 # text. A uses: row is U, job, container flag, the value. Each program has one
 # branch: yq drops the rows of a later comma branch after an earlier branch
 # that yields nothing.
-WF_RUN_PROGRAM='(.jobs // {}) | to_entries | .[] | .key as $id | (.value | has("container")) as $c | (.value.steps // [])[] | select(has("run")) | ["R", $id, $c, (.run | line), (if (.run | style) == "literal" or (.run | style) == "folded" then 1 else 0 end), (.run | @base64)] | @tsv'
-WF_USES_PROGRAM='(.jobs // {}) | to_entries | .[] | .key as $id | (.value | has("container")) as $c | (.value.steps // [])[] | select(has("uses")) | ["U", $id, $c, .uses] | @tsv'
-ACT_RUN_PROGRAM='(.runs.steps // [])[] | select(has("run")) | ["R", "-", "false", (.run | line), (if (.run | style) == "literal" or (.run | style) == "folded" then 1 else 0 end), (.run | @base64)] | @tsv'
-ACT_USES_PROGRAM='(.runs.steps // [])[] | select(has("uses")) | ["U", "-", "false", .uses] | @tsv'
+WF_RUN_PROGRAM="$(cat <<'EOF'
+(.jobs // {}) | to_entries | .[] | .key as $id | (.value | has("container")) as $c | (.value.steps // [])[] | select(has("run")) | ["R", $id, $c, (.run | line), (if (.run | style) == "literal" or (.run | style) == "folded" then 1 else 0 end), (.run | @base64)] | @tsv
+EOF
+)"
+WF_USES_PROGRAM="$(cat <<'EOF'
+(.jobs // {}) | to_entries | .[] | .key as $id | (.value | has("container")) as $c | (.value.steps // [])[] | select(has("uses")) | ["U", $id, $c, .uses] | @tsv
+EOF
+)"
+ACT_RUN_PROGRAM="$(cat <<'EOF'
+(.runs.steps // [])[] | select(has("run")) | ["R", "-", "false", (.run | line), (if (.run | style) == "literal" or (.run | style) == "folded" then 1 else 0 end), (.run | @base64)] | @tsv
+EOF
+)"
+ACT_USES_PROGRAM="$(cat <<'EOF'
+(.runs.steps // [])[] | select(has("uses")) | ["U", "-", "false", .uses] | @tsv
+EOF
+)"
 
 usage() {
 	echo "usage: check-bare-apt [--allow-list-file <path>] <repo-root>" >&2
@@ -261,7 +273,7 @@ analyze_shell() {
 			i=$((i + 1))
 			continue
 		fi
-		if [[ "$c" == '\' ]]; then
+		if [[ "$c" == "\\" ]]; then
 			nx="${text:i+1:1}"
 			if [[ "$nx" == $'\n' ]]; then
 				line=$((line + 1))
@@ -271,12 +283,12 @@ analyze_shell() {
 			tok_mark
 			if [[ "$q" == d ]]; then
 				case "$nx" in
-				'$' | '`' | '"' | '\')
+				'$' | '`' | '"' | "\\")
 					word+="$nx"
 					i=$((i + 2))
 					;;
 				*)
-					word+='\'
+					word+="\\"
 					i=$((i + 1))
 					;;
 				esac
@@ -507,7 +519,7 @@ analyze_shell() {
 					skip=1
 					;;
 				esac
-			elif [[ "$w" == then || "$w" == do || "$w" == else || "$w" == if || "$w" == elif || "$w" == while || "$w" == until || "$w" == "!" || "$w" == "{" ]]; then
+			elif [[ "$w" == "then" || "$w" == "do" || "$w" == "else" || "$w" == "if" || "$w" == "elif" || "$w" == "while" || "$w" == "until" || "$w" == "!" || "$w" == "{" ]]; then
 				:
 			else
 				name="${w##*/}"
@@ -676,7 +688,7 @@ reached_apt() {
 # actions a containerised release job calls. <queue> holds the action
 # directories, one per line; nested local uses join it.
 walk_release() {
-	local wf="$1" job="$2" queue="$3" dir af rows uses kind job_ cont ln off b64 text flagged f
+	local wf="$1" job="$2" queue="$3" dir af rows uses kind ln off b64 text flagged f
 	local seen_dirs=$'\n' seen_files=$'\n'
 	while [[ -n "$queue" ]]; do
 		dir="${queue%%$'\n'*}"
@@ -713,7 +725,7 @@ walk_release() {
 			err "$af:1: apt in a containerised release job (job $job of $wf, reached through $dir; allow-listed file)"
 			flagged=1
 		fi
-		while IFS=$'\t' read -r kind job_ cont ln off b64; do
+		while IFS=$'\t' read -r kind _ _ ln off b64; do
 			if [[ "$kind" != R || "$flagged" -eq 1 ]]; then
 				continue
 			fi
@@ -723,7 +735,7 @@ walk_release() {
 			fi
 			reached_apt "$af" $((ln + off)) "$text" "$wf" "$job" "$dir"
 		done <<<"$rows"
-		while IFS=$'\t' read -r kind job_ cont ln; do
+		while IFS=$'\t' read -r kind _ _ ln; do
 			case "$ln" in
 			./actions/*)
 				queue+="${ln#./}"$'\n'
