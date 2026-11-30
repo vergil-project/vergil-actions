@@ -147,7 +147,8 @@ Every reusable workflow that runs a job in one of these images accepts a
 uses, including the package toolchain images of `ci-package` and
 `cd-release` (`<prefix>-pkg-*`). Each workflow file reads only its own
 input, so a caller can switch its CI and its release separately.
-(`publish-index` runs on the bare runner and has no such input.) The
+(`publish-index` takes the input for its `build-index` job; its `deploy` and
+`report` jobs stay on the bare runner.) The
 Docker images are part of the development and deployment environment only —
 there is no runtime dependency on them from the artifacts these workflows
 produce.
