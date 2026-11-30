@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.1.103] - 2026-11-30
+
+### Bug fixes
+
+- run package-sign in the base container (#1491)
+- run build-index in the prefixed base image (#1492)
+
+### CI
+
+- add the bare apt check to validate-custom (#1494)
+- add a design-guard job that evidence asserts (#1493)
+
 ## [2.1.102] - 2026-11-29
 
 ### Features
