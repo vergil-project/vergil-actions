@@ -8290,7 +8290,7 @@ also builds, signs and attaches the repo's <code>.deb</code>/<code>.rpm</code> p
 </tr>
 <tr>
 <td><code>package-sign</code></td>
-<td>Declares the <code>package-signing</code> environment. Before signing anything it runs <code>vrg-package check-runtime --manifest packages-manifest.json --artifacts dist/packages</code>, which fails unless every <code>.deb</code> and <code>.rpm</code> of each <code>python</code> package depends on exactly the runtime the manifest records for that package (packages with no recorded runtime are not checked). It then signs every <code>.rpm</code> with the org signing subkey and verifies each signature, then attests the provenance of every package.</td>
+<td>Declares the <code>package-signing</code> environment. It runs in the <code>&lt;prefix&gt;-base</code> image (<code>container-prefix</code> selects it, default <code>prod</code>), which already carries the rpm signing tools, so it installs nothing. Before signing anything it runs <code>vrg-package check-runtime --manifest packages-manifest.json --artifacts dist/packages</code>, which fails unless every <code>.deb</code> and <code>.rpm</code> of each <code>python</code> package depends on exactly the runtime the manifest records for that package (packages with no recorded runtime are not checked). It then signs every <code>.rpm</code> with the org signing subkey and verifies each signature, then attests the provenance of every package.</td>
 </tr>
 <tr>
 <td><code>release</code></td>
@@ -8355,7 +8355,7 @@ never reference the <code>package-signing</code> environment.</p>
 <h2 id="container-prefix">Container prefix<a class="headerlink" href="#container-prefix" title="Permanent link">&para;</a></h2>
 <p>The <code>package-build</code> cells run on the images <code>vrg-package matrix</code> names,
 <code>ghcr.io/vergil-project/prod-pkg-&lt;distro&gt;:&lt;version&gt;</code>. The workflow's
-<code>container-prefix</code> input, which also picks the <code>release</code> job's image, applies
+<code>container-prefix</code> input, which also picks the images of the <code>release</code> job (the primary container image) and the <code>package-sign</code> job (<code>&lt;prefix&gt;-base</code>), applies
 to them too, by the same <a href="../../actions/package-image-prefix/"><code>package/image-prefix</code></a>
 action <code>ci-package.yml</code> uses: with <code>dev</code>, the <code>package-matrix</code> job rewrites
 the <code>prod-pkg-</code> start of each cell's image to <code>dev-pkg-</code>, so the release
