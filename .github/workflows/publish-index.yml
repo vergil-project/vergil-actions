@@ -9,7 +9,9 @@ name: Publish package index
 #     releases from one release listing, then downloads and verifies only
 #     those: every asset's build attestation (and every .rpm's org
 #     signature). It writes the apt and dnf metadata, signs it, and enforces
-#     the size guard. All logic lives in vergil-tooling.
+#     the size guard. All logic lives in vergil-tooling. It runs in the
+#     `<prefix>-base` image, which carries its tools (epic
+#     vergil-project/.github#1934).
 #     It then records the sha256 of every signed InRelease and repomd.xml as
 #     the job's index-manifest output (actions/publish/index/live-check).
 #   * deploy — publishes the site through the Actions-based Pages deploy, then
@@ -26,6 +28,14 @@ name: Publish package index
 
 on:
   workflow_call:
+    inputs:
+      container-prefix:
+        description: >-
+          Container image name prefix (prod or dev). Defaults to "prod". It
+          picks the build-index job's image, `<prefix>-base` (issue #1134).
+        type: string
+        required: false
+        default: prod
     # The org automation App's credentials, for the ops-report action (epic
     # vergil-project/.github#1494), used only by the report job. Declared
     # optional a release before that job, so every caller could pass them
@@ -51,6 +61,7 @@ jobs:
   build-index:
     name: build-index
     runs-on: ubuntu-24.04
+    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
     # Cap the index build rather than leave it at GitHub's 360-minute
     # default, so the release stage waiting on it can tell slow from stuck.
     # Runs today take 20 to 27 minutes (one took 91), and vergil-tooling's
@@ -78,14 +89,6 @@ jobs:
         uses: ./actions/shared/setup/vergil
         with:
           install-source: git
-
-      - name: Install index tools
-        shell: bash
-        # dpkg-deb (dpkg-dev), rpm/rpmkeys (rpm), createrepo_c (createrepo-c),
-        # gpg (gnupg). `gh` ships on the runner image.
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y createrepo-c rpm dpkg-dev gnupg
 
       - name: Build, verify and sign the index
         shell: bash
@@ -149,8 +152,9 @@ jobs:
 
   # Reports publish-index's result to the org's operations queue (epic
   # vergil-project/.github#1494, spec §5.3): one result for both jobs. It runs
-  # on the bare runner like the jobs it reports; the setup action installs
-  # vergil-tooling from git, never from the index this workflow publishes.
+  # on the bare runner, since it needs none of the image's tools; the setup
+  # action installs vergil-tooling from git, never from the index this
+  # workflow publishes.
   # The checkout comes first: setting up Vergil reads the workspace's
   # vergil.toml, and the local ./actions/ ref resolves against it. The action
   # mints its own issues-only App token, only on refs/heads/develop, so this

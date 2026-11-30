@@ -133,6 +133,26 @@ nightly workflow must have a job `<name>` whose `uses:` is
 fails too, and so does a nightly workflow without its `schedule` and
 `workflow_dispatch` triggers. See [Nightly harness run](#nightly-harness-run).
 
+### Bare apt check
+
+The sixth check, `scripts/bin/check-bare-apt`, fails naming each apt call that
+breaks the apt rules. It reads the tracked run: blocks of every workflow job,
+the run: steps of each `actions/**/action.yml`, and each shell script under
+`actions/`, skipping any `tests/` directory. It fails on five things: an
+`apt-get` in a containerised release job (the jobs `RELEASE_JOBS` names, such
+as `build-index` in `publish-index.yml`), including one reached through the
+local actions that job calls; a plain `apt` call, which must be `apt-get`; an
+`apt-get` call missing one of the five fail-fast options (`Acquire::Retries`,
+`Acquire::Retries::Delay`, `Acquire::http::Timeout`,
+`Acquire::https::Timeout`, `DPkg::Lock::Timeout`) unless its job declares
+`container:`; an `ALLOWED_GENERATED_APT` entry naming no tracked file; and a
+`RELEASE_JOBS` job missing from its tracked workflow. Options count when they
+are literal on the call or carried by the variable or array the call expands.
+The allow-list, at the top of the script, names the one generated apt script
+with no literal call to check (`actions/shared/setup/system-packages/install.sh`);
+an allow-listed file skips the plain-apt and missing-option rules only.
+Third-party actions are out of the release-job rule's reach.
+
 ### Action test suites
 
 `validate-custom` then runs every `*.test.sh` tracked in git directly in an

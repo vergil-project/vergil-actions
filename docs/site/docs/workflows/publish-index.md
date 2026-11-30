@@ -5,9 +5,11 @@
 --out _site`, which verifies, retains, indexes and signs the product releases.
 Its `deploy` job then publishes the site with the Actions-based Pages deploy.
 Last, it checks that Pages serves the index this run built (below).
-The workflow takes no inputs. Runs are serialized by the `publish-index`
-concurrency group. Unlike the other reusable workflows, it runs directly on
-`ubuntu-24.04` rather than in a vergil container image.
+The workflow takes one input, `container-prefix` (default `prod`, or `dev`),
+which picks the image for its `build-index` job. That job runs in
+`<prefix>-base`, which carries its tools, so the job installs nothing. The
+`deploy` and `report` jobs stay on the bare `ubuntu-24.04` runner. Runs are
+serialized by the `publish-index` concurrency group.
 
 ## Attestation verification
 
