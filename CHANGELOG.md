@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.1.104] - 2026-11-30
+
+### Bug fixes
+
+- sign rpms with the gpg on PATH (#1500)
+
+### Documentation
+
+- document the base image of package-sign and build-index (#1499)
+
 ## [2.1.103] - 2026-11-30
 
 ### Bug fixes
