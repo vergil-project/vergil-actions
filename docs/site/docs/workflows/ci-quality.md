@@ -97,11 +97,13 @@ plan task 10). It checks out the PR head rather than the merge ref, with
 `fetch-depth: 0` so the base is reachable, and it runs on the same image as
 `custom`.
 
-The job pins `contents: read` and `issues: read` with its own job-level
-`permissions:` block, so its `GITHUB_TOKEN` is read-only whatever the caller
-grants (a job-level block can only narrow the caller's grant), with no App
-token. It reads the trusted authors from the `VRG_TRUSTED_AUTHORS` repository
-variable. Nothing in it can write to the repository.
+The job declares no `permissions:` block of its own and uses the caller's token
+scope: a called job cannot request a permission its caller does not grant, and
+GitHub refuses to start the workflow if it tries. In an org `.github`, the
+epics' home, the guard needs `issues: read`, which that repository's `ci.yml`
+grants the quality job. In any other repository the guard passes as a no-op
+and does not use the token. It reads the trusted authors from the
+`VRG_TRUSTED_AUTHORS` repository variable, with no App token.
 
 The job passes as a no-op in two cases: in any repository with no `epics/`
 tree (every repository other than an org `.github`), and on any event other
