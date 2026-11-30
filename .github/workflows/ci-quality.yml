@@ -210,6 +210,49 @@ jobs:
           path: ci-reports/
           if-no-files-found: warn
 
+  # Run vrg-design-guard against the PR's base (epic vergil-project/.github#1919,
+  # plan task 10). It checks the epic design files in an org .github, and it
+  # is a no-op in any other repository (no epics/ tree) and on any event but
+  # pull_request. The job declares no permissions of its own and uses the
+  # caller's token scope: a called job cannot request a permission its caller
+  # does not grant. In an org .github, the epics' home, the guard needs
+  # issues: read, which that repo's ci.yml grants the quality job. In any other
+  # repository it passes as a no-op and does not use the token. It checks out
+  # the PR head and reads the trusted authors from VRG_TRUSTED_AUTHORS. The
+  # evidence job needs this job, so a failed, errored or skipped guard fails
+  # quality / evidence, with no new required check and no ruleset change.
+  design-guard:
+    name: design-guard
+    needs: setup
+    runs-on: ubuntu-24.04
+    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-${{ needs.setup.outputs.primary-container-suffix }}:${{ needs.setup.outputs.primary-container-tag }}
+    steps:
+      # The PR head, not the merge ref, so the guard reads the change as the
+      # author wrote it. fetch-depth 0 keeps the base reachable for the diff.
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Install vergil-tooling
+        uses: ./actions/shared/setup/vergil
+
+      - name: Guard the design
+        shell: bash
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          EVENT_NAME: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          VRG_TRUSTED_AUTHORS: ${{ vars.VRG_TRUSTED_AUTHORS }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" != pull_request ]; then
+            echo "design guard: nothing to guard on a '$EVENT_NAME' event; exiting 0"
+            exit 0
+          fi
+          vrg-design-guard --base "origin/$BASE_REF"
+
   lint:
     name: lint / ${{ matrix.version }}
     needs: matrix
@@ -451,8 +494,10 @@ jobs:
     # language and then uploads its transcript as a partial too (#1452), and
     # `matrix`, for the `build-enabled` flag its result is checked against
     # (epic vergil-project/.github#1174) and the vergil-tooling release the
-    # expect step keys the transcripts on.
-    needs: [matrix, common, custom, lint, typecheck, build]
+    # expect step keys the transcripts on. The design-guard job (epic
+    # vergil-project/.github#1919) is in `needs` and in RESULTS, so a failed,
+    # errored or skipped guard fails the gate too.
+    needs: [matrix, common, custom, design-guard, lint, typecheck, build]
     # Run even when a required leg fails or is skipped (default would skip this
     # job, leaving the gate green-by-absence). The assert step below then turns
     # any non-success upstream result into a FAILED evidence job (#873, epic
@@ -471,6 +516,7 @@ jobs:
           RESULTS: |
             common=${{ needs.common.result }}
             custom=${{ needs.custom.result }}
+            design-guard=${{ needs.design-guard.result }}
             lint=${{ needs.lint.result }}
             typecheck=${{ needs.typecheck.result }}
         run: |

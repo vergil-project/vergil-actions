@@ -34,10 +34,11 @@ only `language:`, and optionally `container-suffix:` as a cross-check.
 | ----- | ------------ | ------------- |
 | `common` | `<caller> / common` | Runs common linters based on file presence (single-container job on the primary version — informational, gated through `quality / evidence`) |
 | `custom` | `<caller> / custom` | Runs the repo's custom validator with `vrg-validate --check custom`, or logs that there is none (single-container job on the primary version — informational, gated through `quality / evidence`) |
+| `design-guard` | `<caller> / design-guard` | Runs `vrg-design-guard --base "origin/<base>"` on the PR head, checking the epic design files in an org `.github` (single-container job on the primary version, a no-op outside one and on non-PR events — informational, gated through `quality / evidence`; see [Design guard](#design-guard)) |
 | `lint / <version>` | `<caller> / lint / <version>` | Language-specific linting (matrix-expanded — informational, not a required check) |
 | `typecheck / <version>` | `<caller> / typecheck / <version>` | Language-specific type checking (matrix-expanded — informational, not a required check) |
 | `build / <version>` | `<caller> / build / <version>` | The release build, `vrg-validate --check build`, once on the primary version, only for a language whose BUILD check vergil-tooling turns on (see [Release build](#release-build) — informational, gated through `quality / evidence`) |
-| `evidence` | `quality / evidence` | Aggregate gate — `needs` the `common`, `custom`, `lint`, `typecheck` and `build` jobs, runs `if: always()`, and asserts each of the first four succeeded and that `build` matches the BUILD flag; a failed/skipped leg makes it **fail red** rather than skip. **This stable, version-agnostic gate is the required check** (see [Required Checks](../ci-gates/required-checks.md)) |
+| `evidence` | `quality / evidence` | Aggregate gate — `needs` the `common`, `custom`, `design-guard`, `lint`, `typecheck` and `build` jobs, runs `if: always()`, and asserts each of the first five succeeded and that `build` matches the BUILD flag; a failed/skipped leg makes it **fail red** rather than skip. **This stable, version-agnostic gate is the required check** (see [Required Checks](../ci-gates/required-checks.md)) |
 
 ## Common checks
 
@@ -85,6 +86,33 @@ partial and bundled into `ci-evidence-quality` as `quality-custom.log`. The
 `evidence` job needs `custom`, so a failed or skipped custom stage fails
 `quality / evidence` — there is no separate required check (epic
 [vergil-project/.github#488](https://github.com/vergil-project/.github/issues/488)).
+
+## Design guard
+
+The `design-guard` job runs `vrg-design-guard --base "origin/<base>"` on the
+PR head, where `<base>` is the PR's base branch. It checks the epic design
+files in an org `.github` repository against that base (epic
+[vergil-project/.github#1919](https://github.com/vergil-project/.github/issues/1919),
+plan task 10). It checks out the PR head rather than the merge ref, with
+`fetch-depth: 0` so the base is reachable, and it runs on the same image as
+`custom`.
+
+The job declares no `permissions:` block of its own and uses the caller's token
+scope: a called job cannot request a permission its caller does not grant, and
+GitHub refuses to start the workflow if it tries. In an org `.github`, the
+epics' home, the guard needs `issues: read`, which that repository's `ci.yml`
+grants the quality job. In any other repository the guard passes as a no-op
+and does not use the token. It reads the trusted authors from the
+`VRG_TRUSTED_AUTHORS` repository variable, with no App token.
+
+The job passes as a no-op in two cases: in any repository with no `epics/`
+tree (every repository other than an org `.github`), and on any event other
+than `pull_request`. It prints why and exits 0.
+
+The `evidence` job needs `design-guard` and checks its result in the same
+RESULTS list as `common`, `custom`, `lint` and `typecheck`. A failed, errored
+or skipped guard therefore fails `quality / evidence`. There is no new
+required check and no ruleset change.
 
 ## Release build
 
