@@ -120,7 +120,7 @@ build_case() {
 }
 
 # The package-sign job runs check-runtime on the downloaded manifest and
-# unsigned packages, after rpm is installed and before anything is signed.
+# unsigned packages, before anything is signed (rpm comes from the container).
 case_sign_checks_runtime() {
   local name="package-sign-checks-runtime-before-signing" names idx s
   local -A at=()
@@ -129,7 +129,7 @@ case_sign_checks_runtime() {
     at["${names[$idx]}"]="$idx"
   done
   for s in "Checkout code" "Install vergil-tooling" "Download unsigned packages" \
-    "Install rpm signing tools" "Download package manifest" \
+    "Download package manifest" \
     "Check every package's runtime" "Sign and verify rpms" "Attest package provenance"; do
     if [ -z "${at[$s]:-}" ]; then
       fail_case "$name" "package-sign has no step named '$s'"
@@ -140,7 +140,6 @@ case_sign_checks_runtime() {
   if ! [ "${at["Checkout code"]}" -lt "${at["Download unsigned packages"]}" ] ||
     ! [ "${at["Install vergil-tooling"]}" -lt "${at["Check every package's runtime"]}" ] ||
     ! [ "${at["Download unsigned packages"]}" -lt "${at["Check every package's runtime"]}" ] ||
-    ! [ "${at["Install rpm signing tools"]}" -lt "${at["Check every package's runtime"]}" ] ||
     ! [ "${at["Download package manifest"]}" -lt "${at["Check every package's runtime"]}" ] ||
     ! [ "${at["Check every package's runtime"]}" -lt "${at["Sign and verify rpms"]}" ]; then
     fail_case "$name" "package-sign steps are out of order: ${names[*]}"
@@ -152,13 +151,6 @@ case_sign_checks_runtime() {
     "./actions/shared/setup/vergil" || return 0
   expect "$name" "unsigned path" "$(q "Download unsigned packages" .with.path)" \
     "dist/packages" || return 0
-  case "$(q "Install rpm signing tools" .run)" in
-    *"install -y --no-install-recommends rpm "*) ;;
-    *)
-      fail_case "$name" "Install rpm signing tools does not install rpm"
-      return 0
-      ;;
-  esac
   expect "$name" "manifest artifact" "$(q "Download package manifest" .with.name)" \
     "package-manifest" || return 0
   expect "$name" "manifest path" "$(q "Download package manifest" .with.path)" "." || return 0

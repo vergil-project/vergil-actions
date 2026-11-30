@@ -115,16 +115,11 @@ the `prod-pkg-ubuntu` image, so every apt call `vergil-tooling` makes during
 build and install-test inherits them. vergil-containers writes them, and
 checks them when it builds the image.
 
-## Job timeouts and the runner host
+## Job timeouts
 
-`package-sign` in `cd-release.yml` installs `rpm` and `gnupg` on the runner
-host itself, not in a container. It passes fail-fast options on the
-command line (`-o Acquire::Retries=3 -o Acquire::Retries::Delay=false
--o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20
--o DPkg::Lock::Timeout=60`). `Acquire::Retries::Delay "false"` avoids an apt
-2.4 to 2.8 deadlock after a mirror failover, in which the timeouts never fire
-([LP #2003851](https://bugs.launchpad.net/ubuntu/+source/apt/+bug/2003851)).
-Every package job also sets `timeout-minutes` as a backstop: `matrix` 5,
+`package-sign` in `cd-release.yml` runs in the `<prefix>-base` image, which
+carries `rpm` and `gnupg` and installs nothing, so the apt options do not apply
+to it. Every package job also sets `timeout-minutes` as a backstop: `matrix` 5,
 `build` 30, `install-test` 15 and `evidence` 5 in `ci-package.yml`, and
 `package-matrix` 5, `package-build` 30 and `package-sign` 15 in
 `cd-release.yml`.

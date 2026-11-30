@@ -30,8 +30,9 @@ on:
       container-prefix:
         description: >-
           Container image name prefix (prod or dev). Defaults to "prod". It
-          picks the release job's image and, for repos with [package], the
-          package-build cells' `<prefix>-pkg-*` images (issue #1134).
+          picks the release job's image, for repos with [package] the
+          package-build cells' `<prefix>-pkg-*` images (issue #1134), and the
+          package-sign job's `<prefix>-base` image.
         type: string
         default: prod
       registry-publish:
@@ -276,6 +277,7 @@ jobs:
     needs: [package-matrix, package-build]
     if: needs.package-matrix.outputs.enabled == 'true'
     runs-on: ubuntu-24.04
+    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
     timeout-minutes: 15
     environment: package-signing
     permissions:
@@ -302,25 +304,6 @@ jobs:
           path: dist/packages
           merge-multiple: true
 
-      # Fail-fast apt on the runner host (issue #931). The hosted image's
-      # sources are a mirror+file list (Azure first, then archive.ubuntu.com);
-      # when Azure fails, apt's delayed retry deadlocks after the fallback's
-      # InRelease files (LP #2003851) — CD run 37678748594 hung here for
-      # 21,578 s. Retries::Delay=false avoids that deadlock; the timeouts bound
-      # a stalled connection, and timeout-minutes bounds the job.
-      - name: Install rpm signing tools
-        run: |
-          set -euo pipefail
-          apt_opts=(
-            -o Acquire::Retries=3
-            -o Acquire::Retries::Delay=false
-            -o Acquire::http::Timeout=20
-            -o Acquire::https::Timeout=20
-            -o DPkg::Lock::Timeout=60
-          )
-          sudo apt-get "${apt_opts[@]}" update
-          sudo apt-get "${apt_opts[@]}" install -y --no-install-recommends rpm gnupg
-
       # Into the workspace root, outside dist/packages, so the manifest is
       # neither attested nor uploaded with the signed packages; `release`
       # attaches it from the package-manifest artifact itself.
@@ -333,7 +316,7 @@ jobs:
       # vergil-project/vergil-tooling#3478: every .deb and .rpm must depend on
       # exactly the runtime `vrg-package matrix` recorded, so a mixed-runtime
       # release stops here, before anything is signed or tagged. Reads the
-      # packages with dpkg-deb (on the runner) and rpm (installed above). A
+      # packages with dpkg-deb and rpm, both from the `<prefix>-base` image. A
       # manifest without a runtime (a non-python builder) passes.
       - name: Check every package's runtime
         run: |
