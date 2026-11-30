@@ -366,9 +366,18 @@ jobs:
           trap 'rm -f "$passfile"' EXIT
           (umask 077 && printf '%s' "$PACKAGE_SIGNING_PASSPHRASE" > "$passfile")
 
+          # Ubuntu's rpm sets %__gpg to /usr/bin/gpg2, which the base image does
+          # not ship (it has only /usr/bin/gpg), so point rpmsign at the gpg on
+          # PATH explicitly.
+          if ! gpg_bin="$(command -v gpg)"; then
+            echo "::error::gpg not found on PATH"
+            exit 1
+          fi
+
           rpms=(dist/packages/*.rpm)
           for f in "${rpms[@]}"; do
             rpmsign --addsign \
+              --define "__gpg ${gpg_bin}" \
               --define "_gpg_name ${subkey}!" \
               --define "_gpg_sign_cmd_extra_args --batch --pinentry-mode loopback --passphrase-file ${passfile}" \
               "$f"
