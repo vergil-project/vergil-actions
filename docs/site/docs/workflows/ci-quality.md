@@ -97,10 +97,11 @@ plan task 10). It checks out the PR head rather than the merge ref, with
 `fetch-depth: 0` so the base is reachable, and it runs on the same image as
 `custom`.
 
-The job holds only a read token. It uses the workflow's `GITHUB_TOKEN` with
-read access and no App token, and it reads the trusted authors from the
-`VRG_TRUSTED_AUTHORS` repository variable. Nothing in it can write to the
-repository.
+The job pins `contents: read` and `issues: read` with its own job-level
+`permissions:` block, so its `GITHUB_TOKEN` is read-only whatever the caller
+grants (a job-level block can only narrow the caller's grant), with no App
+token. It reads the trusted authors from the `VRG_TRUSTED_AUTHORS` repository
+variable. Nothing in it can write to the repository.
 
 The job passes as a no-op in two cases: in any repository with no `epics/`
 tree (every repository other than an org `.github`), and on any event other

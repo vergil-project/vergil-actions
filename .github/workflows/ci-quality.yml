@@ -213,14 +213,18 @@ jobs:
   # Run vrg-design-guard against the PR's base (epic vergil-project/.github#1919,
   # plan task 10). It checks the epic design files in an org .github, and it
   # is a no-op in any other repository (no epics/ tree) and on any event but
-  # pull_request. It holds only a read token: the job checks out the PR head
-  # and uses GITHUB_TOKEN, with no App token, and it reads the trusted authors
-  # from VRG_TRUSTED_AUTHORS. The evidence job needs this job, so a failed,
-  # errored or skipped guard fails quality / evidence, with no new required
-  # check and no ruleset change.
+  # pull_request. The job pins its own read permissions (contents: read and
+  # issues: read) rather than relying on the caller's grant, so its GITHUB_TOKEN
+  # is read-only whatever the caller grants, with no App token. It checks out
+  # the PR head and reads the trusted authors from VRG_TRUSTED_AUTHORS. The
+  # evidence job needs this job, so a failed, errored or skipped guard fails
+  # quality / evidence, with no new required check and no ruleset change.
   design-guard:
     name: design-guard
     needs: setup
+    permissions:
+      contents: read
+      issues: read
     runs-on: ubuntu-24.04
     container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-${{ needs.setup.outputs.primary-container-suffix }}:${{ needs.setup.outputs.primary-container-tag }}
     steps:
