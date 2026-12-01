@@ -474,6 +474,7 @@ case_tools typescript audit '[{"name":"npm audit"},{"name":"vrg-npm-license-gate
 case_tools typescript lint '[{"name":"prettier"},{"name":"eslint"}]'
 case_tools typescript typecheck '[{"name":"tsc"}]'
 case_tools python typecheck '[{"name":"mypy"},{"name":"ty"}]'
+case_tools python build '[{"name":"uv"}]'
 case_tools rust build '[{"name":"cargo"}]'
 case_tools typescript build '[{"name":"npm"}]'
 
@@ -596,6 +597,8 @@ case_stage typescript-typecheck-stages-tsc typescript typecheck \
   "quality-tsc-1.0.txt " quality-eslint.json quality-tsc.txt
 case_stage typescript-build-stages-the-build-transcript typescript build \
   "quality-build-1.0.log " quality-build.log quality-prettier.log
+case_stage python-build-stages-the-build-transcript python build \
+  "quality-build-1.0.log " quality-build.log quality-ruff.json
 
 # case_tools_named <name> <language> <gate> <expected JSON>
 case_tools_named() {
@@ -666,8 +669,8 @@ for entry in python/lint:quality-ruff.json python/typecheck:quality-mypy.xml \
   rust/lint:quality-clippy.json rust/typecheck:quality-cargo-check.json \
   typescript/lint:quality-eslint.json typescript/typecheck:quality-tsc.txt \
   python/typecheck:quality-ty.log rust/lint:quality-rustfmt.log \
-  typescript/lint:quality-prettier.log rust/build:quality-build.log \
-  typescript/build:quality-build.log; do
+  typescript/lint:quality-prettier.log python/build:quality-build.log \
+  rust/build:quality-build.log typescript/build:quality-build.log; do
   pair="${entry%%:*}"
   file="${entry#*:}"
   language="${pair%%/*}"
@@ -694,7 +697,7 @@ done
 # A failing leg's missing report is not an extra failure: the step passes,
 # and the leg's own failure stands.
 for pair in python/lint rust/lint typescript/lint python/typecheck \
-  rust/typecheck typescript/typecheck rust/build typescript/build; do
+  rust/typecheck typescript/typecheck python/build rust/build typescript/build; do
   language="${pair%%/*}"
   gate="${pair#*/}"
   name="failing-${language}-${gate}-leg-missing-report-not-extra-error"
@@ -913,8 +916,7 @@ assert_skipped() {
 
 for language in python rust typescript; do
   manifests="$(manifests_of "$language")"
-  gates="test audit lint typecheck"
-  [ "$language" = python ] || gates="${gates} build"
+  gates="test audit lint typecheck build"
   for gate in $gates; do
     name="not-bootstrapped-${language}-${gate}-skips-loudly"
     git_ws "$name"
@@ -1331,21 +1333,27 @@ assert_ok_no_error() {
 }
 
 # With BUILD on, expect mode requires the build transcript too.
-name="expect-build-enabled-requires-the-build-transcript"
-workspace "$name"
-reports_dir quality-clippy-1.99.json quality-rustfmt-1.99.log \
-  quality-cargo-check-1.99.json
-run_expect rust evidence-reports true
-if assert_error "$name" "no rust build leg staged its quality-build.log"; then
-  reports_dir quality-build-1.99.log
-  run_expect rust evidence-reports true
-  if assert_ok_no_error "$name" &&
-    grep -qF "found the rust build report quality-build.log" <<<"$stdout"; then
-    pass_case "$name"
-  elif [ "$rc" -eq 0 ]; then
-    fail_case "$name" "the build report was not checked; stdout: ${stdout}"
+for language in rust python; do
+  name="expect-build-enabled-requires-the-${language}-build-transcript"
+  workspace "$name"
+  case "$language" in
+    rust) reports_dir quality-clippy-1.99.json quality-rustfmt-1.99.log \
+      quality-cargo-check-1.99.json ;;
+    python) reports_dir quality-ruff-1.99.json quality-mypy-1.99.xml \
+      quality-ty-1.99.log ;;
+  esac
+  run_expect "$language" evidence-reports true
+  if assert_error "$name" "no ${language} build leg staged its quality-build.log"; then
+    reports_dir quality-build-1.99.log
+    run_expect "$language" evidence-reports true
+    if assert_ok_no_error "$name" &&
+      grep -qF "found the ${language} build report quality-build.log" <<<"$stdout"; then
+      pass_case "$name"
+    elif [ "$rc" -eq 0 ]; then
+      fail_case "$name" "the build report was not checked; stdout: ${stdout}"
+    fi
   fi
-fi
+done
 
 # With BUILD off, the build leg did not run and nothing of it is expected.
 name="expect-build-disabled-ignores-the-build-leg"
@@ -1417,7 +1425,7 @@ for entry in "python typecheck quality-mypy.xml quality-ty.log" \
   fi
 done
 
-for language in rust typescript; do
+for language in python rust typescript; do
   name="old-release-${language}-build-stages-nothing"
   workspace "$name"
   run_reports stage "$language" build 1.0 success
@@ -1445,14 +1453,7 @@ reports_dir quality-ruff-3.14.json quality-mypy-3.14.xml quality-clippy-1.99.jso
 ok=1
 for language in python rust typescript; do
   run_expect "$language" evidence-reports true
-  if [ "$language" = python ]; then
-    # Python has no build contract: its build gate warns (BUILD is never on
-    # for Python; the flag here only exercises every gate).
-    if [ "$rc" -ne 0 ] || grep -qF -- "::error::" <<<"$stderr"; then
-      fail_case "$name" "python: rc ${rc}; stderr: ${stderr}"
-      ok=0
-    fi
-  elif ! assert_ok_no_error "$name"; then
+  if ! assert_ok_no_error "$name"; then
     ok=0
   fi
 done
