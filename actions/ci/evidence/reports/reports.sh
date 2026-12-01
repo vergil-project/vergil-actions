@@ -15,7 +15,7 @@
 #   python      lint       quality-ruff.json                         ruff
 #   python      typecheck  quality-mypy.xml quality-ty.log*          mypy, ty
 #   python      build      quality-build.log*                        uv
-#   rust        test      coverage.xml junit.xml                    cargo-llvm-cov, cargo-nextest
+#   rust        test       coverage.xml junit.xml                    cargo-llvm-cov, cargo-nextest
 #   rust        audit      cargo-deny.json                           cargo-deny
 #   rust        lint       quality-rustfmt.log* quality-clippy.json  rustfmt, clippy
 #   rust        typecheck  quality-cargo-check.json                  cargo
