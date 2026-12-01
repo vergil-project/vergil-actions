@@ -51,7 +51,7 @@ inputs:
       to avoid Docker Hub's anonymous pull rate limits and transient
       registry timeouts. Override to pin a specific version or registry.
     required: false
-    default: "ghcr.io/aquasecurity/trivy:0.76.2"
+    default: "ghcr.io/aquasecurity/trivy:0.77.0"
 
 outputs:
   result:
