@@ -20,6 +20,7 @@ must be the ones the language's gate commands write:
 | `rust` | `audit` | `cargo-deny.json` | cargo-deny |
 | `python` | `lint` | `quality-ruff.json` | ruff |
 | `python` | `typecheck` | `quality-mypy.xml`, `quality-ty.log`* | mypy, ty |
+| `python` | `build` | `quality-build.log`* | uv |
 | `rust` | `lint` | `quality-rustfmt.log`*, `quality-clippy.json` | rustfmt, clippy |
 | `rust` | `typecheck` | `quality-cargo-check.json` | cargo |
 | `rust` | `build` | `quality-build.log`* | cargo |
@@ -34,7 +35,7 @@ must be the ones the language's gate commands write:
 
 `lint`, `typecheck` and `build` are the legs of the `quality` gate in
 [`ci-quality`](../workflows/ci-quality.md). The `build` leg runs only when
-vergil-tooling turns BUILD on for the language (today Rust and TypeScript).
+vergil-tooling turns BUILD on for the language (today Python, Rust and TypeScript).
 Each leg is its own job and
 writes only its own report, so the contract is per leg. The gate's `common`
 and `custom` transcripts (`quality-common.log` and `quality-custom.log`)

@@ -14,7 +14,8 @@
 #   python      audit      pip-audit.json licenses.json              pip-audit, pip-licenses
 #   python      lint       quality-ruff.json                         ruff
 #   python      typecheck  quality-mypy.xml quality-ty.log*          mypy, ty
-#   rust        test       coverage.xml junit.xml                    cargo-llvm-cov, cargo-nextest
+#   python      build      quality-build.log*                        uv
+#   rust        test      coverage.xml junit.xml                    cargo-llvm-cov, cargo-nextest
 #   rust        audit      cargo-deny.json                           cargo-deny
 #   rust        lint       quality-rustfmt.log* quality-clippy.json  rustfmt, clippy
 #   rust        typecheck  quality-cargo-check.json                  cargo
@@ -34,7 +35,8 @@
 # from v2.1.349 on, with a ::notice:: naming each one not expected; every
 # other report is required whatever the release, as before. `build` is the
 # quality gate's run-once release-build leg, which runs only when
-# vergil-tooling turns BUILD on for the language (today Rust and TypeScript).
+# vergil-tooling turns BUILD on for the language (today Python, Rust and
+# TypeScript).
 #
 # The Rust test gate writes junit.xml through cargo-nextest from
 # vergil-tooling#4395 on (vergil-actions#1216); a release of vergil-tooling
@@ -202,7 +204,7 @@ check_inputs() {
 # has_contract <language> <gate> — succeeds when the table has an entry.
 has_contract() {
   case "$1/$2" in
-    python/test | python/audit | python/lint | python/typecheck) return 0 ;;
+    python/test | python/audit | python/lint | python/typecheck | python/build) return 0 ;;
     rust/test | rust/audit | rust/lint | rust/typecheck | rust/build) return 0 ;;
     typescript/test | typescript/audit | typescript/lint | typescript/typecheck)
       return 0
@@ -258,7 +260,7 @@ report_files() {
     python/typecheck) printf '%s\n' quality-mypy.xml quality-ty.log ;;
     rust/typecheck) printf '%s\n' quality-cargo-check.json ;;
     typescript/typecheck) printf '%s\n' quality-tsc.txt ;;
-    rust/build | typescript/build) printf '%s\n' quality-build.log ;;
+    python/build | rust/build | typescript/build) printf '%s\n' quality-build.log ;;
     *)
       error "internal: no report files for '$1/$2'"
       return 1
@@ -352,6 +354,7 @@ report_tools() {
     python/audit) printf '%s\n' '[{"name":"pip-audit"},{"name":"pip-licenses"}]' ;;
     python/lint) printf '%s\n' '[{"name":"ruff"}]' ;;
     python/typecheck) printf '%s\n' '[{"name":"mypy"},{"name":"ty"}]' ;;
+    python/build) printf '%s\n' '[{"name":"uv"}]' ;;
     rust/test) printf '%s\n' '[{"name":"cargo-llvm-cov"},{"name":"cargo-nextest"}]' ;;
     rust/audit) printf '%s\n' '[{"name":"cargo-deny"}]' ;;
     rust/lint) printf '%s\n' '[{"name":"rustfmt"},{"name":"clippy"}]' ;;
