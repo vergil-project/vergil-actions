@@ -913,6 +913,8 @@
       
         
       
+        
+      
     
     
     
@@ -965,6 +967,34 @@
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/v2.1.105/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2.1.105
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
               
             
               
@@ -8490,6 +8520,12 @@ must be the ones the language's gate commands write:</p>
 <td>mypy, ty</td>
 </tr>
 <tr>
+<td><code>python</code></td>
+<td><code>build</code></td>
+<td><code>quality-build.log</code>*</td>
+<td>uv</td>
+</tr>
+<tr>
 <td><code>rust</code></td>
 <td><code>lint</code></td>
 <td><code>quality-rustfmt.log</code>*, <code>quality-clippy.json</code></td>
@@ -8543,7 +8579,7 @@ must be the ones the language's gate commands write:</p>
 <a href="#transcripts">Transcripts</a>).</p>
 <p><code>lint</code>, <code>typecheck</code> and <code>build</code> are the legs of the <code>quality</code> gate in
 <a href="../../workflows/ci-quality/"><code>ci-quality</code></a>. The <code>build</code> leg runs only when
-vergil-tooling turns BUILD on for the language (today Rust and TypeScript).
+vergil-tooling turns BUILD on for the language (today Python, Rust and TypeScript).
 Each leg is its own job and
 writes only its own report, so the contract is per leg. The gate's <code>common</code>
 and <code>custom</code> transcripts (<code>quality-common.log</code> and <code>quality-custom.log</code>)
