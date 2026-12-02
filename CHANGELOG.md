@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.1.106] - 2026-12-02
+
+### Bug fixes
+
+- accept the read-only audit's incomplete exit in inactive-workflows (#1513)
+
+### Chores
+
+- bump image tags
+- sync the managed files with the released templates (#1512)
+
+### Documentation
+
+- align the rust test row in the reports.sh header table (#1510)
+
 ## [2.1.105] - 2026-12-01
 
 ### Features
