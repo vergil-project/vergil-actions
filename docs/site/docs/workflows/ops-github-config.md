@@ -321,7 +321,11 @@ The job's output `result` is the only thing the reporting job,
 | -------- | ---- | ---------------- |
 | `failure` | The audit reports a workflow disabled for inactivity, whatever else it reports. The job prints one warning per workflow, `workflow <path> is disabled for inactivity; re-enable it with gh workflow enable`, and nothing else from the audit | An ops issue for `inactive-workflows`, opened or commented on. The run itself stays green |
 | `success` | The audit reports no workflow disabled for inactivity: it is clean, or has only other drift. That drift is `github-config`'s business, so it is never printed here and never reported | Recorded as a green run |
-| unset | Any other failure: the audit could not run (exit other than 0 or 1), the workflow listing was not read, or the audit printed a finding with exit 0 | Skipped, so nothing is filed |
+| unset | Any other failure: the audit exited with an exit other than 0, 1 or 2, or exit 2 without the `NOT FULLY AUDITED` line for this repo (an operational failure); the workflow listing was not read; or the audit printed a finding with an exit other than 1 | Skipped, so nothing is filed |
+
+Exit 0, exit 1 and exit 2 with the `NOT FULLY AUDITED` line for this repo are
+all read. The read-only token makes the audit incomplete (exit 2) by design,
+because GitHub withholds some merge and security settings from it.
 
 The audit's stdout holds every drift finding, so the job never prints it. An
 unset `result` turns only this run red. `github-config` stays unreported: its
