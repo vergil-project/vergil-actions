@@ -441,9 +441,10 @@ jobs:
           fi
           if [ "$rc" -eq 2 ]; then
             # Exit 2 with the NOT FULLY AUDITED line for this repo is the
-            # incomplete audit of the read-only token. The repo is escaped
-            # for the regex so that its dots match only themselves.
-            repo_re="$(sed 's/[].[\*^$()+?{|]/\\&/g' <<<"${REPO}")"
+            # incomplete audit of the read-only token. A repo name holds only
+            # letters, digits, dots, hyphens and underscores, so escaping its
+            # dots is enough to match it literally.
+            repo_re="${REPO//./\\.}"
             na_rc=0
             grep -q -E "^  ${repo_re}: NOT FULLY AUDITED \(" "$out" || na_rc=$?
             if [ "$na_rc" -eq 1 ]; then
