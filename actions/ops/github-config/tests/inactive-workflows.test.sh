@@ -39,7 +39,15 @@
 #     other drift text reaches none of the script's output;
 #   * a disabled workflow is result=failure, with a warning naming only its
 #     path, and the other drift is not printed;
-#   * an audit that could not run (exit 2), a workflow listing that was not
+#   * an exit 2 that carries the `  <repo>: NOT FULLY AUDITED` line for this
+#     repo is the incomplete audit of the read-only token: it is read like
+#     exit 0 or 1, so a clean read with no finding is result=success, and the
+#     line and other drift reach none of the script's output;
+#   * an exit 2 with that line but also a workflow listing that was not
+#     checked, or a finding, fails the script and writes no result; so does
+#     an exit 2 whose line names another repo;
+#   * an audit that could not run (exit 2 with no such line, which is an
+#     operational failure), any other exit, a workflow listing that was not
 #     checked, or a finding with exit 0 fails the script and writes no result.
 # Fixture workflows, each broken one way, check that each structural rule
 # catches its violation.
@@ -71,6 +79,7 @@ permission-pull-requests=read'
 finding="    inactive_workflows..github/workflows/epic-sweep.yml: expected='active', actual='disabled_inactivity'"
 second_finding="    inactive_workflows..github/workflows/ops-epic-sweep.yml: expected='active', actual='disabled_inactivity'"
 other_drift="    settings.marker-other-drift: expected='true', actual='false'"
+not_fully_audited="  vergil-project/example: NOT FULLY AUDITED (no drift in the settings read; 14 not checked)"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -346,6 +355,26 @@ case_behaviour() {
 
   run_check could-not-run 2 "" "vrg-github-repo-config: the API could not be read"
   check_run "run-exit-2-fails-with-no-result" fail none
+
+  run_check incomplete-audit 2 "${not_fully_audited}" ""
+  check_run "run-incomplete-audit-exit-2-is-success" pass success
+  no_leak "run-incomplete-audit-line-not-printed" "NOT FULLY AUDITED"
+
+  run_check incomplete-audit-other-drift 2 "${not_fully_audited}"$'\n'"${other_drift}" ""
+  check_run "run-incomplete-audit-other-drift-is-success" pass success
+  no_leak "run-incomplete-audit-other-drift-not-printed" "marker-other-drift"
+
+  run_check incomplete-audit-not-checked 2 "${not_fully_audited}"$'\n'"    inactive_workflows: not checked (needs actions=read)" ""
+  check_run "run-incomplete-audit-not-checked-fails-with-no-result" fail none
+
+  run_check incomplete-audit-finding 2 "${not_fully_audited}"$'\n'"${finding}" ""
+  check_run "run-incomplete-audit-finding-fails-with-no-result" fail none
+
+  run_check incomplete-audit-other-repo 2 "  vergil-project/other: NOT FULLY AUDITED (no drift in the settings read; 14 not checked)" ""
+  check_run "run-incomplete-audit-other-repo-fails-with-no-result" fail none
+
+  run_check incomplete-audit-other-exit 3 "${not_fully_audited}" ""
+  check_run "run-other-exit-with-incomplete-line-fails-with-no-result" fail none
 
   run_check not-checked 1 "    inactive_workflows: not checked (needs actions=read)" ""
   check_run "run-not-checked-fails-with-no-result" fail none
