@@ -915,6 +915,8 @@
       
         
       
+        
+      
     
     
     
@@ -967,6 +969,34 @@
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/v2.1.106/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2.1.106
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
               
             
               
@@ -9134,11 +9164,14 @@ with a read-only App token. The finding it acts on is the
 </tr>
 <tr>
 <td>unset</td>
-<td>Any other failure: the audit could not run (exit other than 0 or 1), the workflow listing was not read, or the audit printed a finding with exit 0</td>
+<td>Any other failure: the audit exited with an exit other than 0, 1 or 2, or exit 2 without the <code>NOT FULLY AUDITED</code> line for this repo (an operational failure); the workflow listing was not read; or the audit printed a finding with an exit other than 1</td>
 <td>Skipped, so nothing is filed</td>
 </tr>
 </tbody>
 </table>
+<p>Exit 0, exit 1 and exit 2 with the <code>NOT FULLY AUDITED</code> line for this repo are
+all read. The read-only token makes the audit incomplete (exit 2) by design,
+because GitHub withholds some merge and security settings from it.</p>
 <p>The audit's stdout holds every drift finding, so the job never prints it. An
 unset <code>result</code> turns only this run red. <code>github-config</code> stays unreported: its
 failures, like those of <code>trusted-authors-check</code> and <code>dependabot-audit</code>, are
