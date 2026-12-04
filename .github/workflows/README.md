@@ -21,7 +21,7 @@ across all managed repositories.
 
 | Workflow | Purpose |
 |---|---|
-| `ci-docs.yml` | Build-only MkDocs strict verification (no deploy) |
+| `ci-docs.yml` | Build-only MkDocs strict verification (no deploy), then the docs navigation check (`vrg-docs-nav-check --site-dir`) on the built site; a finding fails only where the org enforces the check, and an internal error (exit 2) always fails |
 | `ci-quality.yml` | Common linting, custom validation, language-specific lint and typecheck |
 | `ci-security.yml` | Security scanning (CodeQL, Trivy, Semgrep) |
 | `ci-test.yml` | Unit and integration tests |
@@ -34,8 +34,14 @@ across all managed repositories.
 | Workflow | Purpose |
 |---|---|
 | `cd-release.yml` | Full release pipeline (tag, build, publish, version bump). Repos with `[package]` also build their `.deb`/`.rpm` packages, sign the `.rpm`s in the main-only `package-signing` environment, attest them, attach them (plus `packages-manifest.json`) to the Release, and dispatch `package-released` to `<owner>/packages`; such callers must pass `secrets: inherit`. `container-prefix` input: `prod` (default) or `dev`, picks the release job's image and the `package-sign` job's `<prefix>-base` image, and runs the `package-build` cells on the `<prefix>-pkg-*` images |
-| `cd-docs.yml` | MkDocs documentation deployment. Its `docs` job, in the `automation` environment, pushes `gh-pages` with a Contents-write App token, so the caller grants only `contents: read`. Its `report` job, in the `automation` environment, reports a develop deploy to the org's operations queue as `docs-deploy-develop` with the App keys `APP_CLIENT_ID` and `APP_PRIVATE_KEY` (`report: false` turns it off); a caller in the same org passes `secrets: inherit`, one in another org passes the two keys by name |
+| `cd-docs.yml` | MkDocs documentation deployment. Its `docs` job runs a strict build to a temporary directory and the docs navigation check (`vrg-docs-nav-check`) on it before `Deploy docs`, so a failing site is not published once the org enforces the check. The job runs in the `automation` environment and pushes `gh-pages` with a Contents-write App token, so the caller grants only `contents: read`. Its `report` job, in the `automation` environment, reports a develop deploy to the org's operations queue as `docs-deploy-develop` with the App keys `APP_CLIENT_ID` and `APP_PRIVATE_KEY` (`report: false` turns it off); a caller in the same org passes `secrets: inherit`, one in another org passes the two keys by name |
 | `publish-index.yml` | Rebuild, verify and sign the apt/dnf package-repository site from the releases in `packages.toml` and deploy it to GitHub Pages, then fail within minutes unless Pages serves the index just built (called only from an `<org>/packages` repo; `index-signing` environment, develop only; `container-prefix` input: `prod` (default) or `dev`, picks the `<prefix>-base` image its `build-index` job runs in; caller passes `secrets: inherit`) |
+
+### Ops (unattended)
+
+| Workflow | Purpose |
+|---|---|
+| `ops-docs-coverage.yml` | Daily coverage check of the org's docs-site lists: `vrg-docs-nav-check --coverage` as the automation App, over every non-archived repository's `docs/site/mkdocs.yml`. Its `docs-coverage` job, in the `automation` environment, fails on any coverage finding (exit 1) or internal error (exit 2). Its `report` job reports that result to the org's operations queue as `docs-coverage`. A caller in the same org passes `secrets: inherit`; one in another org passes the App keys `APP_CLIENT_ID` and `APP_PRIVATE_KEY` by name |
 
 ## Formatting Rules
 

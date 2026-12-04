@@ -8,6 +8,12 @@ name: Smoke - cd-docs
 #
 # The job runs in the prod-base image cd-docs.yml deploys from, so the harness
 # uses the same mike, mkdocs and python3.
+#
+# The nav-check job runs the framework-free nav-check.test.sh harness (issue
+# #1453): ci-docs.yml and cd-docs.yml run the docs navigation check on their
+# builds, and the harness asserts that wiring, its order and that neither step
+# is report-only or continue-on-error. It needs yq, which GitHub's ubuntu
+# runners preinstall, so it runs on the bare runner with no container.
 
 on:
   workflow_call:
@@ -16,6 +22,7 @@ on:
     paths:
       - actions/cd/docs/deploy/**
       - .github/workflows/cd-docs.yml
+      - .github/workflows/ci-docs.yml
       - .github/workflows/smoke-cd-docs.yml
 
 permissions:
@@ -32,3 +39,15 @@ jobs:
       - name: Run default-version harness
         shell: bash
         run: bash actions/cd/docs/deploy/tests/default.test.sh
+
+  nav-check:
+    name: docs navigation check wiring
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Run navigation check harness
+        shell: bash
+        run: bash actions/cd/docs/deploy/tests/nav-check.test.sh
