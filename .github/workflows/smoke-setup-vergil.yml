@@ -97,6 +97,11 @@ name: Smoke - setup/vergil outputs
 #         Contents write and Pull requests, Issues and Metadata read, the
 #         App keys only on that step, a full-history checkout of develop,
 #         one `vrg-agent-audit --repo` step and no ops-report (issue #1341);
+#       - ops/docs-coverage docs-coverage.test.sh: ops-docs-coverage's layout,
+#         workflow_call only, one owner-scoped read-only App token, the App
+#         keys only on that step, the automation verify step, one
+#         `vrg-docs-nav-check --coverage` step with no --report-only, and the
+#         one ops-report step in its report job (issue vergil-actions#1454);
 #       - ci/toolchain/assert assert.sh: Python, Go, Rust and TypeScript
 #         version checks against a fake uv, go, rustc and node, and the
 #         notice for other languages;
@@ -216,6 +221,9 @@ jobs:
       - name: Run ops/agent-audit layout harness
         shell: bash
         run: bash actions/ops/agent-audit/tests/agent-audit.test.sh
+      - name: Run ops/docs-coverage layout harness
+        shell: bash
+        run: bash actions/ops/docs-coverage/tests/docs-coverage.test.sh
       - name: Run ci/toolchain/assert assert.sh harness
         shell: bash
         run: bash actions/ci/toolchain/assert/tests/assert.test.sh

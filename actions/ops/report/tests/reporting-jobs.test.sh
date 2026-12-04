@@ -86,6 +86,7 @@ reported=(
   "ops-github-config.yml|report-inactive-workflows|inactive-workflows|inactive-workflows|\${{ needs.inactive-workflows.outputs.result || 'skipped' }}"
   "ops-github-config.yml|report-org-inactive-workflows|org-inactive-workflows|org-inactive-workflows|\${{ needs.org-inactive-workflows.outputs.result || 'skipped' }}"
   "ops-epic-sweep.yml|report|epic-sweep|epic-sweep"
+  "ops-docs-coverage.yml|report|docs-coverage|docs-coverage"
   "ops-epic-rollup.yml|report|epic-rollup|resolve-epic,epic-rollup|${epic_rollup_results}"
   "ops-upstream-refresh.yml|report|upstream-refresh|prepare,publish"
   "cd-docs.yml|report|docs-deploy-develop|deploy"

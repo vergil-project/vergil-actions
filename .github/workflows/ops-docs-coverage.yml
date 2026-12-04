@@ -1,0 +1,137 @@
+name: Ops — Docs Coverage
+
+# The daily docs-site coverage check (epic vergil-project/.github#1668, spec
+# §4.3, issue vergil-actions#1454). Reusable workflow: a caller's ops.yml
+# calls it on a schedule, as a job named docs-coverage, the name the report
+# job reports it under. It runs `vrg-docs-nav-check --coverage <org>`, which
+# lists the org's non-archived repositories and reads each one's
+# docs/site/mkdocs.yml on develop, and fails on any coverage finding (exit 1)
+# or on an internal error (exit 2); both fail the job.
+#
+# It runs as the org automation App, with a token scoped to the whole
+# installation and read-only: Contents read to read each mkdocs.yml, and
+# Metadata read for the repository list. It writes nothing.
+#
+# The job does not report in-job: a failure or cancel reaches the org's ops
+# issue through the report job, which records the first green run after one.
+# The report job reports the job's result under the stable name docs-coverage.
+#
+# actions/ops/docs-coverage/tests/docs-coverage.test.sh guards this layout.
+
+on:
+  workflow_call:
+    inputs:
+      container-prefix:
+        type: string
+        required: false
+        default: prod
+        description: >-
+          Container image name prefix (prod or dev). Defaults to "prod".
+    secrets:
+      APP_CLIENT_ID:
+        required: true
+      APP_PRIVATE_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  docs-coverage:
+    name: docs-coverage
+    runs-on: ubuntu-24.04
+    environment: automation
+    # The check is a few API calls per repository of the org, so cap the job
+    # well below GitHub's 360-minute default.
+    timeout-minutes: 30
+    # One run at a time, queued, never cancelled: a scheduled run and a
+    # dispatch never overlap.
+    concurrency:
+      group: ${{ github.repository }}/docs-coverage
+      cancel-in-progress: false
+    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+    steps:
+      - name: Generate app token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          # The check lists every repository of the org and reads each one's
+          # docs/site/mkdocs.yml, so this token is scoped to the whole
+          # installation (owner, no repositories input), and it holds
+          # read-only permissions only: Contents read, to read the file, and
+          # Metadata read, which the repository listing needs.
+          owner: ${{ github.repository_owner }}
+          permission-contents: read
+          permission-metadata: read
+
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Install vergil-tooling
+        uses: ./actions/shared/setup/vergil
+
+      # Before the first token use: VRG_AUTOMATION_APP makes vrg-whoami verify
+      # that GH_TOKEN was minted by the automation App it names (GraphQL
+      # viewer is <slug>[bot]), and an empty variable fails it too (epic
+      # vergil-project/.github#1494, spec §5.4). The step holds the token, so
+      # it may carry VRG_AUTOMATION_APP (automation-env.test.sh).
+      - name: Verify the token is the automation App
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          VRG_AUTOMATION_APP: ${{ vars.VRG_AUTOMATION_APP }}
+        run: |
+          set -euo pipefail
+          mode="$(vrg-whoami --mode)"
+          if [ "${mode}" != "automation" ]; then
+            echo "::error::the App token did not verify as the automation App: vrg-whoami --mode printed ${mode}"
+            exit 1
+          fi
+
+      # Exit 0 is a clean docs site everywhere; exit 1 is a coverage finding
+      # and exit 2 an internal error, and either fails the job. Nothing here
+      # continues past a failure, and the check is never run report-only.
+      - name: Check docs-site coverage
+        env:
+          ORG: ${{ github.repository_owner }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          VRG_TRUSTED_AUTHORS: ${{ vars.VRG_TRUSTED_AUTHORS }}
+        run: vrg-docs-nav-check --coverage "$ORG"
+
+  # Reports docs-coverage's result to the org's operations queue (epic
+  # vergil-project/.github#1494, spec §5.3): ops-report opens or comments on
+  # its ops issue on a failure or cancel and records the first green run
+  # after one.
+  # The checkout comes first: setting up Vergil reads the workspace's
+  # vergil.toml, and the local ./actions/ ref resolves against it. The action
+  # mints its own issues-only App token, only on refs/heads/develop, so this
+  # job's GITHUB_TOKEN stays read-only. No concurrency group: GitHub keeps one
+  # pending run per group and cancels the older, which would drop a report.
+  # actions/ops/report/tests/reporting-jobs.test.sh guards this layout.
+  report:
+    name: report
+    needs: docs-coverage
+    if: always()
+    runs-on: ubuntu-24.04
+    environment: automation
+    permissions:
+      contents: read
+    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Report docs-coverage
+        uses: ./actions/ops/report
+        env:
+          VRG_AUTOMATION_APP: ${{ vars.VRG_AUTOMATION_APP }}
+          VRG_TRUSTED_AUTHORS: ${{ vars.VRG_TRUSTED_AUTHORS }}
+        with:
+          job: docs-coverage
+          results: ${{ needs.docs-coverage.result }}
+          app-client-id: ${{ secrets.APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
