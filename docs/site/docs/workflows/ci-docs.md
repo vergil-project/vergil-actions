@@ -1,9 +1,10 @@
 # ci-docs
 
 Build-only documentation verification workflow. Runs the same staging as the
-CD `docs` deploy and then `mkdocs build --strict` — without `mike`, a push, or
-any credentials — so documentation that fails to build is caught at PR time
-instead of post-merge in the CD `docs` deploy.
+CD `docs` deploy, then `mkdocs build --strict` and the docs navigation check —
+without `mike`, a push, or any credentials — so documentation that fails to
+build or fails the navigation check is caught at PR time instead of post-merge
+in the CD `docs` deploy.
 
 ## Inputs
 
@@ -22,7 +23,7 @@ instead of post-merge in the CD `docs` deploy.
 
 | Job | Check name | Description |
 | ----- | ------------ | ------------- |
-| `build` | `<caller> / docs` | Stages docs sources and runs a strict mkdocs build |
+| `build` | `<caller> / docs` | Stages docs sources, runs a strict mkdocs build to `$RUNNER_TEMP/site`, and runs the docs navigation check on that site |
 
 With the standard caller job key `docs`, the check is `docs / docs`, which is
 a required check for repositories that publish docs (see
@@ -42,9 +43,15 @@ The `build` job:
    the shared `actions/shared/docs/stage` action — the same staging the CD
    `docs` deploy performs, so a green CI docs check reliably predicts a green
    CD docs deploy.
-4. Runs `mkdocs build --strict`. The build is credential-free (no `mike`, no
-   `--push`, no `id-token`); `--strict` turns nav and reference warnings into
-   failures.
+4. Runs `mkdocs build --strict -d "$RUNNER_TEMP/site"`, writing the site
+   outside the checkout. The build is credential-free (no `mike`, no `--push`,
+   no `id-token`); `--strict` turns nav and reference warnings into failures.
+5. Runs `vrg-docs-nav-check --site-dir "$RUNNER_TEMP/site"` on the built site.
+   The check's mode comes from the released tooling and the org's lists: a
+   finding fails the job only where the org enforces the check, and an internal
+   error (exit 2) always fails it. The step has no `--report-only` and no
+   `continue-on-error`, so it gates the job wherever the check is enforced.
+   The same check gates the CD `docs` deploy before anything is published.
 
 For Python repositories the build runs as `uv run mkdocs`; otherwise it runs
 `mkdocs` directly, matching the toolchain resolution in

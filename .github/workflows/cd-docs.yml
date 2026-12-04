@@ -112,6 +112,49 @@ jobs:
         with:
           mkdocs-config: ${{ inputs.mkdocs-config || 'docs/site/mkdocs.yml' }}
 
+      # The same mkdocs-command resolution as ci-docs.yml (the same script, kept
+      # inline rather than in a composite action), so the navigation check's
+      # build uses the same toolchain as the deploy build.
+      - name: Resolve mkdocs command
+        id: mkdocs-cmd
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        run: |
+          lang=$(/usr/local/bin/python3 -c "
+          import tomllib, pathlib
+          cfg = tomllib.loads(pathlib.Path('vergil.toml').read_text())
+          print(cfg.get('project', {}).get('primary-language', ''))
+          ")
+          if [ "$lang" = "python" ]; then
+            echo "cmd=uv run mkdocs" >> "$GITHUB_OUTPUT"
+          else
+            echo "cmd=mkdocs" >> "$GITHUB_OUTPUT"
+          fi
+
+      # A strict build to a temporary directory, for the navigation check only:
+      # Deploy docs builds its own site. No mike, no push, no credentials.
+      # NO_MKDOCS_2_WARNING is set here for the same reason as in "Deploy docs"
+      # below.
+      - name: Build docs for the navigation check
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        env:
+          MKDOCS_CMD: ${{ steps.mkdocs-cmd.outputs.cmd }}
+          MKDOCS_CONFIG: ${{ inputs.mkdocs-config || 'docs/site/mkdocs.yml' }}
+          NO_MKDOCS_2_WARNING: "1"
+        run: |
+          $MKDOCS_CMD build --strict -f "$MKDOCS_CONFIG" -d "$RUNNER_TEMP/site"
+
+      # The docs navigation check (vrg-docs-nav-check, from the released tooling)
+      # runs on that site before anything is published. Its mode comes from the
+      # released tooling and the org's lists: a finding fails the job only where
+      # the org enforces the check, and an internal error (exit 2) always fails
+      # it. No --report-only and no continue-on-error, so a failing site is not
+      # published once the org enforces the check.
+      - name: Check docs navigation
+        shell: bash
+        run: vrg-docs-nav-check --site-dir "$RUNNER_TEMP/site"
+
       # The deploy commit is authored and committed by <app-slug>[bot], with
       # the bot user's ID in the noreply address, so it shows as the App: the
       # pattern in actions/create-github-app-token's README, which
