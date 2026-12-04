@@ -34,7 +34,7 @@ jobs declare (see
 
 | Variable | Required | Description |
 | -------- | -------- | ----------- |
-| `VRG_TRUSTED_AUTHORS` | yes | Org-level Actions variable holding the trusted-authors configuration, published with `vrg-trusted-authors publish` (see [VRG_TRUSTED_AUTHORS](../configuration.md#vrg_trusted_authors)). The check reads it with the trusted-authors settings it needs |
+| `VRG_TRUSTED_AUTHORS` | yes | Org-level Actions variable holding the trusted-authors configuration, published with `vrg-trusted-authors publish` (see [VRG_TRUSTED_AUTHORS](../configuration.md#vrg_trusted_authors)). The job passes it to the check's environment as `VRG_TRUSTED_AUTHORS` |
 | `VRG_AUTOMATION_APP` | yes | Org-level Actions variable holding the automation App's slug. The verify step checks that the token was minted by that App, and fails when the variable is empty |
 
 ## Jobs and check names
@@ -68,8 +68,8 @@ The exit codes are a contract:
 
 | Exit | Meaning | Job result |
 | ---- | ------- | ---------- |
-| `0` | Every repository's docs site is covered | Pass |
-| `1` | At least one coverage finding | Fail |
+| `0` | No findings: the lists miss no repository or docs site of the org | Pass |
+| `1` | At least one finding | Fail |
 | `2` | An internal error: the check could not run or read the org | Fail |
 
 Both `1` and `2` fail the job. The check never runs report-only: a finding
