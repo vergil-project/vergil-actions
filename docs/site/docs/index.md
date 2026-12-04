@@ -9,6 +9,22 @@ across all managed repositories.
 a rolling minor tag (e.g., `@v2.1`), which automatically receives patch
 releases.
 
+## Site map
+
+- [Getting Started](getting-started.md): consuming actions from this repository
+- [Repository Configuration](configuration.md): the GitHub configuration each managed repository needs
+- [Action Reference](actions/index.md): every composite action, by phase
+- [Reusable Workflows](workflows/index.md): the `workflow_call` templates and their check names
+- [CI Gate Requirements](ci-gates/index.md): which checks are required and the security scanning requirements
+  - [The All-Hard-Gates Principle](ci-gates/all-hard-gates.md)
+  - [Required Checks](ci-gates/required-checks.md)
+  - [Repository Rulesets](ci-gates/repository-rulesets.md)
+  - [Security Scanning](ci-gates/security-scanning.md)
+- [Development](development/index.md): workflow, environment setup, validation and contribution
+  - [Environment and Tooling](development/environment-and-tooling.md)
+  - [Validation](development/validation.md)
+  - [Contributing](development/contributing.md)
+
 ## Action categories
 
 | Phase | Actions | Purpose |
