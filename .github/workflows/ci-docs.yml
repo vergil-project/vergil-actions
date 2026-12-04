@@ -95,6 +95,8 @@ jobs:
         working-directory: ${{ github.workspace }}
         # Build only: no mike, no --push, no credentials. --strict fails the
         # build on nav/reference warnings, matching the strict CD deploy build.
+        # The site goes to $RUNNER_TEMP/site, outside the checkout, where the
+        # navigation check below reads it.
         env:
           MKDOCS_CMD: ${{ steps.mkdocs-cmd.outputs.cmd }}
           MKDOCS_CONFIG: ${{ inputs.mkdocs-config || 'docs/site/mkdocs.yml' }}
@@ -105,4 +107,15 @@ jobs:
           # https://squidfunk.github.io/mkdocs-material/blog/2026/02/18/mkdocs-2.0/
           NO_MKDOCS_2_WARNING: "1"
         run: |
-          $MKDOCS_CMD build --strict -f "$MKDOCS_CONFIG"
+          $MKDOCS_CMD build --strict -f "$MKDOCS_CONFIG" -d "$RUNNER_TEMP/site"
+
+      # Runs the docs navigation check (vrg-docs-nav-check, from the released
+      # tooling) on the site the build just wrote. Its mode comes from the
+      # released tooling and the org's lists: a finding fails this step only
+      # where the org enforces the check, and an internal error (exit 2) always
+      # fails it. No --report-only and no continue-on-error, so the step gates
+      # the job. The same check gates cd-docs.yml's deploy before publishing.
+      - name: Check docs navigation
+        if: steps.detect.outputs.present == 'true'
+        shell: bash
+        run: vrg-docs-nav-check --site-dir "$RUNNER_TEMP/site"
