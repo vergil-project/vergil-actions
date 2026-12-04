@@ -54,8 +54,8 @@ pass_case() {
 }
 
 CHECK_NAME='Check docs navigation'
-CHECK_RUN='vrg-docs-nav-check --site-dir "$RUNNER_TEMP/site"'
-SITE_ARG='-d "$RUNNER_TEMP/site"'
+CHECK_RUN="vrg-docs-nav-check --site-dir \"\$RUNNER_TEMP/site\""
+SITE_ARG="-d \"\$RUNNER_TEMP/site\""
 DETECT_IF="steps.detect.outputs.present == 'true'"
 CD_STAGE='Stage documentation sources'
 CD_RESOLVE='Resolve mkdocs command'
@@ -121,7 +121,7 @@ unguarded_violations() {
     *--report-only*) printf '%s passes --report-only\n' "$name" ;;
   esac
   case "$run" in
-    *'|| true'*) printf '%s has a `|| true` in its run\n' "$name" ;;
+    *'|| true'*) printf '%s has || true in its run\n' "$name" ;;
   esac
   return 0
 }
@@ -145,7 +145,7 @@ ci_violations() {
   run="$(step_expr "$wf" build 'Build docs' '.run // ""')"
   case "$run" in
     *"$SITE_ARG"*) ;;
-    *) printf 'Build docs does not build to $RUNNER_TEMP/site (%s)\n' "$SITE_ARG" ;;
+    *) printf "Build docs does not build to \$RUNNER_TEMP/site (%s)\n" "$SITE_ARG" ;;
   esac
   cond="$(step_expr "$wf" build "$CHECK_NAME" '.if // ""')"
   if [ "$cond" != "$DETECT_IF" ]; then
@@ -181,7 +181,7 @@ cd_violations() {
     esac
     case "$run" in
       *"$SITE_ARG"*) ;;
-      *) printf '%s does not build to $RUNNER_TEMP/site (%s)\n' "$CD_BUILD" "$SITE_ARG" ;;
+      *) printf "%s does not build to \$RUNNER_TEMP/site (%s)\n" "$CD_BUILD" "$SITE_ARG" ;;
     esac
   fi
   if need_step "$wf" deploy "$CHECK_NAME"; then
@@ -300,7 +300,7 @@ case_ci_fixtures() {
   mutate "${tmp}/ci-clean.yml" "${tmp}/ci-or-true.yml" \
     '(.jobs.build.steps[] | select(.name == "Check docs navigation") | .run) |= . + " || true"'
   expect "fixture-ci-or-true-caught" "$(ci_violations "${tmp}/ci-or-true.yml")" \
-    'Check docs navigation has a `|| true`'
+    'Check docs navigation has || true in its run'
 }
 
 case_cd_fixtures() {
@@ -340,7 +340,7 @@ case_cd_fixtures() {
   mutate "${tmp}/cd-clean.yml" "${tmp}/cd-or-true.yml" \
     '(.jobs.deploy.steps[] | select(.name == "Check docs navigation") | .run) |= . + " || true"'
   expect "fixture-cd-or-true-caught" "$(cd_violations "${tmp}/cd-or-true.yml")" \
-    'Check docs navigation has a `|| true`'
+    'Check docs navigation has || true in its run'
 }
 
 case_real_workflows
