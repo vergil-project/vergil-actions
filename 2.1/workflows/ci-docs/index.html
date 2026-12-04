@@ -209,6 +209,7 @@
     vergil-actions
   </div>
 </a>
+<a class="vrg-hub-link" href="https://vergil-project.github.io/docs/">Vergil project docs</a>
       </div>
     
   </nav>
@@ -435,6 +436,7 @@
     vergil-actions
   </div>
 </a>
+<a class="vrg-hub-link" href="https://vergil-project.github.io/docs/">Vergil project docs</a>
     </div>
   
   <ul class="md-nav__list" data-md-scrollfix>
@@ -917,6 +919,8 @@
       
         
       
+        
+      
     
     
     
@@ -969,6 +973,34 @@
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/v2.1.107/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2.1.107
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
               
             
               
@@ -7377,6 +7409,8 @@
       
         
       
+        
+      
     
     
     
@@ -7915,6 +7949,34 @@
     
   
     ops-agent-audit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ops-docs-coverage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ops-docs-coverage
   
 
     
@@ -8505,9 +8567,10 @@
 
 <h1 id="ci-docs">ci-docs<a class="headerlink" href="#ci-docs" title="Permanent link">&para;</a></h1>
 <p>Build-only documentation verification workflow. Runs the same staging as the
-CD <code>docs</code> deploy and then <code>mkdocs build --strict</code> — without <code>mike</code>, a push, or
-any credentials — so documentation that fails to build is caught at PR time
-instead of post-merge in the CD <code>docs</code> deploy.</p>
+CD <code>docs</code> deploy, then <code>mkdocs build --strict</code> and the docs navigation check —
+without <code>mike</code>, a push, or any credentials — so documentation that fails to
+build or fails the navigation check is caught at PR time instead of post-merge
+in the CD <code>docs</code> deploy.</p>
 <h2 id="inputs">Inputs<a class="headerlink" href="#inputs" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -8566,7 +8629,7 @@ instead of post-merge in the CD <code>docs</code> deploy.</p>
 <tr>
 <td><code>build</code></td>
 <td><code>&lt;caller&gt; / docs</code></td>
-<td>Stages docs sources and runs a strict mkdocs build</td>
+<td>Stages docs sources, runs a strict mkdocs build to <code>$RUNNER_TEMP/site</code>, and runs the docs navigation check on that site</td>
 </tr>
 </tbody>
 </table>
@@ -8586,9 +8649,15 @@ a required check for repositories that publish docs (see
    the shared <code>actions/shared/docs/stage</code> action — the same staging the CD
    <code>docs</code> deploy performs, so a green CI docs check reliably predicts a green
    CD docs deploy.</li>
-<li>Runs <code>mkdocs build --strict</code>. The build is credential-free (no <code>mike</code>, no
-   <code>--push</code>, no <code>id-token</code>); <code>--strict</code> turns nav and reference warnings into
-   failures.</li>
+<li>Runs <code>mkdocs build --strict -d "$RUNNER_TEMP/site"</code>, writing the site
+   outside the checkout. The build is credential-free (no <code>mike</code>, no <code>--push</code>,
+   no <code>id-token</code>); <code>--strict</code> turns nav and reference warnings into failures.</li>
+<li>Runs <code>vrg-docs-nav-check --site-dir "$RUNNER_TEMP/site"</code> on the built site.
+   The check's mode comes from the released tooling and the org's lists: a
+   finding fails the job only where the org enforces the check, and an internal
+   error (exit 2) always fails it. The step has no <code>--report-only</code> and no
+   <code>continue-on-error</code>, so it gates the job wherever the check is enforced.
+   The same check gates the CD <code>docs</code> deploy before anything is published.</li>
 </ol>
 <p>For Python repositories the build runs as <code>uv run mkdocs</code>; otherwise it runs
 <code>mkdocs</code> directly, matching the toolchain resolution in

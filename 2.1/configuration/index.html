@@ -209,6 +209,7 @@
     vergil-actions
   </div>
 </a>
+<a class="vrg-hub-link" href="https://vergil-project.github.io/docs/">Vergil project docs</a>
       </div>
     
   </nav>
@@ -435,6 +436,7 @@
     vergil-actions
   </div>
 </a>
+<a class="vrg-hub-link" href="https://vergil-project.github.io/docs/">Vergil project docs</a>
     </div>
   
   <ul class="md-nav__list" data-md-scrollfix>
@@ -917,6 +919,8 @@
       
         
       
+        
+      
     
     
     
@@ -969,6 +973,34 @@
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/v2.1.107/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2.1.107
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
               
             
               
@@ -7699,6 +7731,8 @@
       
         
       
+        
+      
     
     
     
@@ -8104,6 +8138,34 @@
     
   
     ops-agent-audit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../workflows/ops-docs-coverage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ops-docs-coverage
   
 
     
@@ -9028,6 +9090,11 @@ below):</p>
 <td>Every repository the App is installed on in the org</td>
 </tr>
 <tr>
+<td><a href="../workflows/ops-docs-coverage/"><code>ops-docs-coverage.yml</code></a></td>
+<td><code>docs-coverage</code></td>
+<td>Whole org (owner-scoped, no <code>repositories</code> input), read-only: Contents read and Metadata read</td>
+</tr>
+<tr>
 <td><a href="../workflows/ops-upstream-refresh/"><code>ops-upstream-refresh.yml</code></a></td>
 <td><code>publish</code> (<code>vrg-upstream-refresh publish</code> mints the token itself)</td>
 <td>Calling repository only</td>
@@ -9054,7 +9121,7 @@ below):</p>
 </tr>
 <tr>
 <td>The <a href="../actions/ops-report/"><code>ops/report</code></a> action</td>
-<td>The reporting jobs of <code>ops-github-config.yml</code> (<code>report-branch-sweep</code>, <code>report-inactive-workflows</code> and <code>report-org-inactive-workflows</code>), <code>ops-epic-sweep.yml</code>, <code>ops-epic-rollup.yml</code>, <code>ops-upstream-refresh.yml</code>, <code>cd-docs.yml</code>, <code>cd-docs-refresh.yml</code> and <code>publish-index.yml</code> (each <code>report</code>)</td>
+<td>The reporting jobs of <code>ops-github-config.yml</code> (<code>report-branch-sweep</code>, <code>report-inactive-workflows</code> and <code>report-org-inactive-workflows</code>), <code>ops-epic-sweep.yml</code>, <code>ops-epic-rollup.yml</code>, <code>ops-upstream-refresh.yml</code>, <code>cd-docs.yml</code>, <code>cd-docs-refresh.yml</code>, <code>publish-index.yml</code> and <code>ops-docs-coverage.yml</code> (each <code>report</code>)</td>
 <td>Calling repository and <code>&lt;org&gt;/.github</code>, Issues write only</td>
 </tr>
 </tbody>
@@ -9084,7 +9151,7 @@ permissions:</p>
 <tr>
 <td>Contents</td>
 <td>Read &amp; write</td>
-<td><code>branch-sweep</code> (deletes branch refs); <code>upstream-refresh</code> (pushes the <code>automation/upstream-refresh/&lt;run-id&gt;</code> branch, and deletes an earlier run's branch when it closes that run's PR); <code>cd-release.yml</code> pushes the release tags and dispatches the package index to <code>&lt;org&gt;/packages</code>; <code>cd.yml</code> pushes the release tags; <code>github-config</code> pushes the sync branch, and GitHub returns a repository's merge settings only to a token with Contents read and write; <code>epic-sweep</code> reads each repository's <code>vergil.toml</code>; <code>agent-audit</code> moves the <code>vergil/agent-audit/*</code> marker refs; <code>inactive-workflows</code> (the read-only audit)</td>
+<td><code>branch-sweep</code> (deletes branch refs); <code>upstream-refresh</code> (pushes the <code>automation/upstream-refresh/&lt;run-id&gt;</code> branch, and deletes an earlier run's branch when it closes that run's PR); <code>cd-release.yml</code> pushes the release tags and dispatches the package index to <code>&lt;org&gt;/packages</code>; <code>cd.yml</code> pushes the release tags; <code>github-config</code> pushes the sync branch, and GitHub returns a repository's merge settings only to a token with Contents read and write; <code>epic-sweep</code> reads each repository's <code>vergil.toml</code>; <code>docs-coverage</code> reads each repository's <code>docs/site/mkdocs.yml</code>; <code>agent-audit</code> moves the <code>vergil/agent-audit/*</code> marker refs; <code>inactive-workflows</code> (the read-only audit)</td>
 </tr>
 <tr>
 <td>Pull requests</td>
@@ -9286,6 +9353,11 @@ explicit <code>permission-*</code> inputs, and each job requests only what it ne
 <td><code>ops-epic-sweep.yml</code></td>
 <td><code>epic-sweep</code></td>
 <td><code>issues: write</code>, <code>pull-requests: read</code>, <code>contents: read</code></td>
+</tr>
+<tr>
+<td><code>ops-docs-coverage.yml</code></td>
+<td><code>docs-coverage</code> (owner-scoped to the org, no <code>repositories</code> input)</td>
+<td><code>contents: read</code>, <code>metadata: read</code></td>
 </tr>
 <tr>
 <td><code>ops-upstream-refresh.yml</code></td>

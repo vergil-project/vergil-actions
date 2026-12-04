@@ -209,6 +209,7 @@
     vergil-actions
   </div>
 </a>
+<a class="vrg-hub-link" href="https://vergil-project.github.io/docs/">Vergil project docs</a>
       </div>
     
   </nav>
@@ -435,6 +436,7 @@
     vergil-actions
   </div>
 </a>
+<a class="vrg-hub-link" href="https://vergil-project.github.io/docs/">Vergil project docs</a>
     </div>
   
   <ul class="md-nav__list" data-md-scrollfix>
@@ -917,6 +919,8 @@
       
         
       
+        
+      
     
     
     
@@ -969,6 +973,34 @@
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/v2.1.107/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2.1.107
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
               
             
               
@@ -7377,6 +7409,8 @@
       
         
       
+        
+      
     
     
     
@@ -7785,6 +7819,34 @@
     
   
     ops-agent-audit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="ops-docs-coverage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ops-docs-coverage
   
 
     
@@ -8515,6 +8577,11 @@ rulesets.</p>
 <td><a href="ops-agent-audit/">Ops Agent Audit</a></td>
 <td><code>ops-agent-audit.yml</code></td>
 <td>Daily <code>vrg-agent-audit</code> as the automation App: every merge into <code>develop</code> and <code>main</code> since the audit markers, checked for its actors and merge-review coverage. A security signal, never reported</td>
+</tr>
+<tr>
+<td><a href="ops-docs-coverage/">Ops Docs Coverage</a></td>
+<td><code>ops-docs-coverage.yml</code></td>
+<td>Daily <code>vrg-docs-nav-check --coverage</code> as the automation App: every non-archived repository's <code>docs/site/mkdocs.yml</code> checked for docs-site coverage. Reported as <code>docs-coverage</code></td>
 </tr>
 <tr>
 <td><a href="ops-epic-rollup/">Ops Epic Rollup</a></td>
