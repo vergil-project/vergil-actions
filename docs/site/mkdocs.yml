@@ -12,7 +12,6 @@ docs_dir: docs
 theme:
   name: material
   features:
-    - navigation.tabs
     - navigation.sections
     - navigation.indexes
     - navigation.top
