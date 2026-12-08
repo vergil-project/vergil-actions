@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.1.108] - 2026-12-08
+
+### Documentation
+
+- bring the docs site to the navigation standard (#1529)
+- add the Mermaid fence and pinned runtime to the docs site (#1532)
+- add the cd-docs page (#1531) (#1533)
+
+### Features
+
+- remove the CodeQL scanner and its action (#1534)
+
 ## [2.1.107] - 2026-12-04
 
 ### Chores
