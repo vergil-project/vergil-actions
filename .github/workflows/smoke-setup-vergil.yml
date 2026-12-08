@@ -342,6 +342,7 @@ jobs:
           primary-version: ${{ steps.setup.outputs.primary-version }}
           container-tags: ${{ steps.setup.outputs.container-tags }}
           container-suffixes: ${{ steps.setup.outputs.container-suffixes }}
+          container-prefix: prod
           container-suffix: python
 
       - name: Assert the matrix
