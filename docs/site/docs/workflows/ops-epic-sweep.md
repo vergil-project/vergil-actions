@@ -27,7 +27,7 @@ same caller's `workflow_dispatch` trigger is how the one-time migration for
 
 | Input | Type | Required | Default | Description |
 | ------- | ------ | ---------- | --------- | ------------- |
-| `container-prefix` | string | no | `prod` | Container image name prefix (`prod` or `dev`) |
+| `container-prefix` | string | no | `""` | Container image name prefix (`prod` or `dev`). Empty resolves it with `vrg-container-prefix` (the repo's `[container].prefix`, `prod` when unset); see [Container image prefix](index.md#container-image-prefix). |
 | `window-days` | string | no | `"30"` | How many days back to look for merged PRs whose task issue is still open. Epic drift (all tasks closed) is not limited by the window |
 
 ## Secrets

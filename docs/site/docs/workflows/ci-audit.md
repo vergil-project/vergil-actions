@@ -8,7 +8,7 @@ Dependency audit workflow.
 | ------- | ------ | ---------- | --------- | ------------- |
 | `language` | string | yes | — | Primary language of the repository |
 | `container-suffix` | string | no | `""` | Cross-check only. Each leg's image suffix comes from the resolver. A non-empty value must be one of the resolved suffixes (e.g. `python`, `cpp-clang`, `base`), or the `matrix` job fails. It never changes an image. |
-| `container-prefix` | string | no | `prod` | Image name prefix (`prod` or `dev`) |
+| `container-prefix` | string | no | `""` | Image name prefix (`prod` or `dev`). Empty resolves it with `vrg-container-prefix` (the repo's `[container].prefix`, `prod` when unset); see [Container image prefix](index.md#container-image-prefix). |
 
 ## Secrets
 

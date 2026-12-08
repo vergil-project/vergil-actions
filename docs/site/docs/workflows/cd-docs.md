@@ -13,7 +13,7 @@ run to the org's operations queue as `docs-deploy-develop` (epic
 | ------- | ------ | ---------- | --------- | ------------- |
 | `pre-deploy-command` | string | no | `""` | Shell command run before the docs are staged and deployed. It is evaluated with `eval`; when empty, the step is skipped |
 | `mkdocs-config` | string | no | `docs/site/mkdocs.yml` | Path to the MkDocs configuration file |
-| `container-prefix` | string | no | `prod` | Container image name prefix (`prod` or `dev`), used for the `<prefix>-base` image of both jobs |
+| `container-prefix` | string | no | `""` | Container image name prefix (`prod` or `dev`), used for the `<prefix>-base` image of both jobs. Empty resolves it with `vrg-container-prefix` (the repo's `[container].prefix`, `prod` when unset); see [Container image prefix](index.md#container-image-prefix). |
 | `report` | boolean | no | `true` | Report the run as `docs-deploy-develop` through the `report` job. `cd-docs-refresh.yml` passes `false`, since it reports its run under its own job name |
 
 ## Secrets
