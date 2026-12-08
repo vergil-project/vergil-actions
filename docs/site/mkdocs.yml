@@ -94,6 +94,7 @@ nav:
           - shared/security/trivy: actions/shared-security-trivy.md
           - shared/setup/vergil: actions/shared-setup-vergil.md
           - shared/setup/primary-suffix: actions/shared-setup-primary-suffix.md
+          - shared/setup/container-prefix: actions/shared-setup-container-prefix.md
           - shared/setup/system-packages: actions/shared-setup-system-packages.md
           - shared/setup/build-command: actions/shared-setup-build-command.md
           - shared/docs/stage: actions/shared-docs-stage.md
