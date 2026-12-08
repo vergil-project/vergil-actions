@@ -18,8 +18,10 @@
 # v4, preinstalled on GitHub's ubuntu runners) and touches no network.
 #
 # The rules, checked on ops-upstream-refresh.yml:
-#   * the jobs are exactly prepare, publish and report; publish needs
-#     prepare, and report needs prepare and publish;
+#   * the jobs are exactly container-prefix, prepare, publish and report;
+#     container-prefix resolves the image prefix and has no environment;
+#     prepare needs container-prefix, publish needs container-prefix and
+#     prepare, and report needs container-prefix, prepare and publish;
 #   * report (epic vergil-project/.github#1494) reports the run to the
 #     operations queue: it has exactly one step using the local ops-report
 #     action (`./actions/ops/report`), no step running
@@ -111,18 +113,18 @@ violations() {
   local wf="$1" jobs needs pub_idx rep_idx path value expected job var
   local timeout perms persist count rep_count cond req_count req_idx run
 
-  jobs="$(yq -r '(.jobs // {}) | keys | join(",")' "$wf")"
-  if [ "$jobs" != "prepare,publish,report" ]; then
-    printf 'the jobs are not exactly prepare, publish and report: %s\n' "$jobs"
+  jobs="$(yq -r '(.jobs // {}) | keys | sort | join(",")' "$wf")"
+  if [ "$jobs" != "container-prefix,prepare,publish,report" ]; then
+    printf 'the jobs are not exactly container-prefix, prepare, publish and report: %s\n' "$jobs"
     return 0
   fi
-  needs="$(yq -r '.jobs.publish.needs // "" | [.] | flatten | join(",")' "$wf")"
-  if [ "$needs" != "prepare" ]; then
-    printf 'publish does not need prepare: %s\n' "${needs:-<unset>}"
+  needs="$(yq -r '.jobs.publish.needs // "" | [.] | flatten | sort | join(",")' "$wf")"
+  if [ "$needs" != "container-prefix,prepare" ]; then
+    printf 'publish does not need container-prefix and prepare: %s\n' "${needs:-<unset>}"
   fi
   needs="$(yq -r '.jobs.report.needs // "" | [.] | flatten | sort | join(",")' "$wf")"
-  if [ "$needs" != "prepare,publish" ]; then
-    printf 'report does not need prepare and publish: %s\n' "${needs:-<unset>}"
+  if [ "$needs" != "container-prefix,prepare,publish" ]; then
+    printf 'report does not need container-prefix, prepare and publish: %s\n' "${needs:-<unset>}"
   fi
 
   # The report step: the one step of report that uses the ops-report action.
@@ -396,10 +398,10 @@ case_fixtures() {
     "prepare has no single tool step with GH_TOKEN"
   expect_caught "fixture-no-needs-caught" \
     'del(.jobs.publish.needs)' \
-    "publish does not need prepare"
+    "publish does not need container-prefix and prepare"
   expect_caught "fixture-third-job-caught" \
     '.jobs.extra = {"runs-on": "ubuntu-24.04"}' \
-    "the jobs are not exactly prepare, publish and report"
+    "the jobs are not exactly container-prefix, prepare, publish and report"
   expect_caught "fixture-cancelled-concurrency-caught" \
     '.concurrency."cancel-in-progress" = true' \
     "the workflow concurrency is not"
@@ -431,7 +433,7 @@ case_fixtures() {
     "report has 0 steps using ./actions/ops/report, not 1"
   expect_caught "fixture-report-needs-only-publish-caught" \
     '.jobs.report.needs = "publish"' \
-    "report does not need prepare and publish: publish"
+    "report does not need container-prefix, prepare and publish: publish"
   expect_caught "fixture-report-if-success-caught" \
     '.jobs.report.if = "success()"' \
     "report: the if: is not always(): success()"

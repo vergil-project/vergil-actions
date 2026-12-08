@@ -94,11 +94,13 @@ violations() {
     printf 'the workflow permissions are not exactly contents: read: %s\n' "$value"
   fi
 
-  jobs="$(yq -r '(.jobs // {}) | keys | join(",")' "$wf")"
-  if [ "$jobs" != "agent-audit" ]; then
-    printf 'the jobs are not exactly agent-audit: %s\n' "${jobs:-<none>}"
+  jobs="$(yq -r '(.jobs // {}) | keys | sort | join(",")' "$wf")"
+  if [ "$jobs" != "agent-audit,container-prefix" ]; then
+    printf 'the jobs are not exactly agent-audit,container-prefix: %s\n' "${jobs:-<none>}"
     return 0
   fi
+  value="$(yq -r "${job}.needs // [] | (if tag == \"!!str\" then [.] else . end) | join(\",\")" "$wf")"
+  [ "$value" = "container-prefix" ] || printf 'the agent-audit job needs are not exactly container-prefix: %s\n' "$value"
   value="$(yq -r "${job}.name // \"<unset>\"" "$wf")"
   [ "$value" = "agent-audit" ] || printf 'the job name is not agent-audit: %s\n' "$value"
   value="$(yq -r "${job}.environment // \"<unset>\" | to_string" "$wf")"
