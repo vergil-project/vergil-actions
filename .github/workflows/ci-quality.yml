@@ -18,9 +18,10 @@ on:
       container-prefix:
         type: string
         required: false
-        default: prod
+        default: ""
         description: >-
-          Container image name prefix (prod or dev). Defaults to "prod".
+          Container image name prefix (prod or dev). Empty resolves it with
+          vrg-container-prefix (the repo's [container].prefix, prod when unset).
 
 jobs:
   # Resolve the per-version job matrix (version label + container image) from
@@ -42,6 +43,7 @@ jobs:
       once: ${{ steps.resolve.outputs.once }}
       build-enabled: ${{ steps.setup.outputs.build-enabled }}
       tooling-version: ${{ steps.setup.outputs.tooling-version }}
+      container-prefix: ${{ steps.container-prefix.outputs.prefix }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -55,6 +57,14 @@ jobs:
         id: setup
         uses: ./actions/shared/setup/vergil
 
+      # The image prefix: the caller's container-prefix, or the repo's
+      # [container].prefix (prod when unset) from vrg-container-prefix.
+      - name: Resolve the container image prefix
+        id: container-prefix
+        uses: ./actions/shared/setup/container-prefix
+        with:
+          container-prefix: ${{ inputs.container-prefix }}
+
       - name: Resolve CI matrix
         id: resolve
         uses: ./actions/ci/matrix
@@ -64,7 +74,7 @@ jobs:
           primary-version: ${{ steps.setup.outputs.primary-version }}
           container-tags: ${{ steps.setup.outputs.container-tags }}
           container-suffixes: ${{ steps.setup.outputs.container-suffixes }}
-          container-prefix: ${{ inputs.container-prefix }}
+          container-prefix: ${{ steps.container-prefix.outputs.prefix }}
           container-suffix: ${{ inputs.container-suffix }}
 
   # Resolve `primary-container-tag` with vrg-ci-resolve (via the shared setup
@@ -114,9 +124,9 @@ jobs:
 
   common:
     name: common
-    needs: setup
+    needs: [setup, matrix]
     runs-on: ubuntu-24.04
-    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-${{ needs.setup.outputs.primary-container-suffix }}:${{ needs.setup.outputs.primary-container-tag }}
+    container: ghcr.io/vergil-project/${{ needs.matrix.outputs.container-prefix }}-${{ needs.setup.outputs.primary-container-suffix }}:${{ needs.setup.outputs.primary-container-tag }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -166,9 +176,9 @@ jobs:
   # loud skip (issue #1206).
   custom:
     name: custom
-    needs: setup
+    needs: [setup, matrix]
     runs-on: ubuntu-24.04
-    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-${{ needs.setup.outputs.primary-container-suffix }}:${{ needs.setup.outputs.primary-container-tag }}
+    container: ghcr.io/vergil-project/${{ needs.matrix.outputs.container-prefix }}-${{ needs.setup.outputs.primary-container-suffix }}:${{ needs.setup.outputs.primary-container-tag }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -223,9 +233,9 @@ jobs:
   # quality / evidence, with no new required check and no ruleset change.
   design-guard:
     name: design-guard
-    needs: setup
+    needs: [setup, matrix]
     runs-on: ubuntu-24.04
-    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-${{ needs.setup.outputs.primary-container-suffix }}:${{ needs.setup.outputs.primary-container-tag }}
+    container: ghcr.io/vergil-project/${{ needs.matrix.outputs.container-prefix }}-${{ needs.setup.outputs.primary-container-suffix }}:${{ needs.setup.outputs.primary-container-tag }}
     steps:
       # The PR head, not the merge ref, so the guard reads the change as the
       # author wrote it. fetch-depth 0 keeps the base reachable for the diff.
