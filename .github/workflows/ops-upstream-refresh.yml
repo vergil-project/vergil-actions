@@ -43,9 +43,10 @@ on:
       container-prefix:
         type: string
         required: false
-        default: prod
+        default: ""
         description: >-
-          Container image name prefix (prod or dev). Defaults to "prod".
+          Container image name prefix (prod or dev). Empty resolves it with
+          vrg-container-prefix (the repo's [container].prefix, prod when unset).
     # The org automation App's credentials, which a caller keeps in its
     # `automation` environment (epic vergil-project/.github#1384). Declared
     # optional because prepare holds no keys and declares no environment:
@@ -73,7 +74,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The image prefix for the jobs below: the caller's container-prefix, or the
+  # repo's [container].prefix (prod when unset) from vrg-container-prefix. A job
+  # of its own, with no environment, so the environment-protected jobs keep
+  # their steps.
+  container-prefix:
+    name: container-prefix
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      container-prefix: ${{ steps.container-prefix.outputs.prefix }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Install vergil-tooling
+        uses: ./actions/shared/setup/vergil
+
+      - name: Resolve the container image prefix
+        id: container-prefix
+        uses: ./actions/shared/setup/container-prefix
+        with:
+          container-prefix: ${{ inputs.container-prefix }}
+
   prepare:
+    needs: container-prefix
     name: prepare
     runs-on: ubuntu-24.04
     # A hung hook cannot hold the concurrency group for GitHub's six-hour
@@ -83,7 +109,7 @@ jobs:
     permissions:
       contents: read
     container:
-      image: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+      image: ghcr.io/vergil-project/${{ needs.container-prefix.outputs.container-prefix }}-base:latest
     steps:
       # A failing step, never a job-level if:, so a run from another ref
       # shows up red instead of being skipped. Publish needs this job, so it
@@ -134,7 +160,7 @@ jobs:
 
   publish:
     name: publish
-    needs: prepare
+    needs: [container-prefix, prepare]
     runs-on: ubuntu-24.04
     environment: automation
     # The tool's own deadline is 120 minutes from its start, so it always
@@ -146,7 +172,7 @@ jobs:
     permissions:
       contents: read
     container:
-      image: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+      image: ghcr.io/vergil-project/${{ needs.container-prefix.outputs.container-prefix }}-base:latest
     steps:
       # The same guard as prepare's, in depth: no App token is minted from
       # any other ref.
@@ -226,14 +252,14 @@ jobs:
   # actions/ops/report/tests/reporting-jobs.test.sh guards this layout.
   report:
     name: report
-    needs: [prepare, publish]
+    needs: [container-prefix, prepare, publish]
     if: always()
     runs-on: ubuntu-24.04
     environment: automation
     permissions:
       contents: read
     container:
-      image: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+      image: ghcr.io/vergil-project/${{ needs.container-prefix.outputs.container-prefix }}-base:latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v6

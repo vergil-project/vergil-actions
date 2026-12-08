@@ -6,9 +6,10 @@ on:
       container-prefix:
         type: string
         required: false
-        default: prod
+        default: ""
         description: >-
-          Container image name prefix (prod or dev). Defaults to "prod".
+          Container image name prefix (prod or dev). Empty resolves it with
+          vrg-container-prefix (the repo's [container].prefix, prod when unset).
     secrets:
       APP_CLIENT_ID:
         required: true
@@ -19,12 +20,37 @@ permissions:
   contents: read
 
 jobs:
+  # The image prefix for the jobs below: the caller's container-prefix, or the
+  # repo's [container].prefix (prod when unset) from vrg-container-prefix. A job
+  # of its own, with no environment, so the environment-protected jobs keep
+  # their steps.
+  container-prefix:
+    name: container-prefix
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      container-prefix: ${{ steps.container-prefix.outputs.prefix }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Install vergil-tooling
+        uses: ./actions/shared/setup/vergil
+
+      - name: Resolve the container image prefix
+        id: container-prefix
+        uses: ./actions/shared/setup/container-prefix
+        with:
+          container-prefix: ${{ inputs.container-prefix }}
+
   # Safety net behind delete-on-merge and delete-on-close (issue #952): deletes
   # branches whose PR work is finished. It lives here, not in its own reusable
   # workflow, because every consumer's ops.yml already calls this workflow on a
   # schedule (vrg-github-repo-config audits for that wiring), so it reaches every
   # repo with no consumer change.
   branch-sweep:
+    needs: container-prefix
     name: branch-sweep
     runs-on: ubuntu-24.04
     environment: automation
@@ -33,7 +59,7 @@ jobs:
     concurrency:
       group: ${{ github.repository }}/branch-sweep
       cancel-in-progress: false
-    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+    container: ghcr.io/vergil-project/${{ needs.container-prefix.outputs.container-prefix }}-base:latest
     steps:
       - name: Generate app token
         id: app-token
@@ -88,6 +114,7 @@ jobs:
   # Administration write token, so it runs only from develop and checks out
   # develop: no other branch's code ever runs with that token.
   github-config:
+    needs: container-prefix
     name: github-config
     runs-on: ubuntu-24.04
     environment: automation
@@ -100,7 +127,7 @@ jobs:
     concurrency:
       group: ${{ github.repository }}/github-config
       cancel-in-progress: false
-    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+    container: ghcr.io/vergil-project/${{ needs.container-prefix.outputs.container-prefix }}-base:latest
     # VRG_AUTOMATION_APP says the process holds the automation App's token,
     # so every vrg-* command that sees it verifies GH_TOKEN against that App
     # and fails when it cannot. It is therefore set only on the step that
@@ -217,6 +244,7 @@ jobs:
   # and a finding turns only that repository's run red.
   # actions/ops/github-config/tests/trusted-authors-check.test.sh guards this.
   trusted-authors-check:
+    needs: container-prefix
     name: trusted-authors-check
     if: github.repository == format('{0}/.github', github.repository_owner)
     runs-on: ubuntu-24.04
@@ -224,7 +252,7 @@ jobs:
     concurrency:
       group: ${{ github.repository }}/trusted-authors-check
       cancel-in-progress: false
-    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+    container: ghcr.io/vergil-project/${{ needs.container-prefix.outputs.container-prefix }}-base:latest
     steps:
       - name: Generate app token
         id: app-token
@@ -281,13 +309,14 @@ jobs:
   # alerts), 1 (open alerts) or 2 (the alerts could not be read); both 1 and 2
   # fail the job. The log carries counts only, never package names.
   dependabot-audit:
+    needs: container-prefix
     name: dependabot-audit
     runs-on: ubuntu-24.04
     environment: automation
     concurrency:
       group: ${{ github.repository }}/dependabot-audit
       cancel-in-progress: false
-    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+    container: ghcr.io/vergil-project/${{ needs.container-prefix.outputs.container-prefix }}-base:latest
     steps:
       - name: Generate app token
         id: app-token
@@ -352,13 +381,14 @@ jobs:
   # step accepts it; exit 2 without that line is an operational failure.
   # actions/ops/github-config/tests/inactive-workflows.test.sh guards this.
   inactive-workflows:
+    needs: container-prefix
     name: inactive-workflows
     runs-on: ubuntu-24.04
     environment: automation
     concurrency:
       group: ${{ github.repository }}/inactive-workflows
       cancel-in-progress: false
-    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+    container: ghcr.io/vergil-project/${{ needs.container-prefix.outputs.container-prefix }}-base:latest
     outputs:
       result: ${{ steps.check.outputs.result }}
     steps:
@@ -503,13 +533,13 @@ jobs:
   # actions/ops/report/tests/reporting-jobs.test.sh guards this layout.
   report-branch-sweep:
     name: report-branch-sweep
-    needs: branch-sweep
+    needs: [container-prefix, branch-sweep]
     if: always()
     runs-on: ubuntu-24.04
     environment: automation
     permissions:
       contents: read
-    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+    container: ghcr.io/vergil-project/${{ needs.container-prefix.outputs.container-prefix }}-base:latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -535,13 +565,13 @@ jobs:
   # than the finding) reads as skipped, which ops-report reports as nothing.
   report-inactive-workflows:
     name: report-inactive-workflows
-    needs: inactive-workflows
+    needs: [container-prefix, inactive-workflows]
     if: always()
     runs-on: ubuntu-24.04
     environment: automation
     permissions:
       contents: read
-    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+    container: ghcr.io/vergil-project/${{ needs.container-prefix.outputs.container-prefix }}-base:latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -583,6 +613,7 @@ jobs:
   # captured and dropped, so an error cannot name a private repository either.
   # actions/ops/github-config/tests/org-inactive-workflows.test.sh guards this.
   org-inactive-workflows:
+    needs: container-prefix
     name: org-inactive-workflows
     if: github.repository == format('{0}/.github', github.repository_owner)
     runs-on: ubuntu-24.04
@@ -590,7 +621,7 @@ jobs:
     concurrency:
       group: ${{ github.repository }}/org-inactive-workflows
       cancel-in-progress: false
-    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+    container: ghcr.io/vergil-project/${{ needs.container-prefix.outputs.container-prefix }}-base:latest
     outputs:
       result: ${{ steps.check.outputs.result }}
     steps:
@@ -701,13 +732,13 @@ jobs:
   # reports skipped, which ops-report reports as nothing.
   report-org-inactive-workflows:
     name: report-org-inactive-workflows
-    needs: org-inactive-workflows
+    needs: [container-prefix, org-inactive-workflows]
     if: always()
     runs-on: ubuntu-24.04
     environment: automation
     permissions:
       contents: read
-    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+    container: ghcr.io/vergil-project/${{ needs.container-prefix.outputs.container-prefix }}-base:latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
