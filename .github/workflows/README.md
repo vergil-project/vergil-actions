@@ -100,11 +100,14 @@ Rules:
   `go-versions`, `python-versions`, etc.), as `actions/ci/matrix` does.
 - Every reusable workflow that runs a job in a `ghcr.io/vergil-project`
   image declares `container-prefix` (`type: string`, `required: false`,
-  `default: prod`) and takes every such image's prefix from it: a
-  `ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-…`
+  `default: ""`). An empty input is resolved with `vrg-container-prefix`, through
+  `actions/shared/setup/container-prefix`: the repo's `[container].prefix`,
+  or `prod` when unset. A caller's `prod` or `dev` overrides it. Every such
+  image's prefix then comes from that resolved value, in a `container-prefix`
+  job or step: a `ghcr.io/vergil-project/${{ needs.<job>.outputs.container-prefix }}-…`
   container line, a matrix image from `actions/ci/matrix` or
-  `actions/package/image-prefix` given the input, or the input passed on to
-  a called workflow. No reusable workflow names a `prod-` image literally,
+  `actions/package/image-prefix` given the resolved value, or the value passed
+  on to a called workflow. No reusable workflow names a `prod-` image literally,
   and each file reads only its own input, so a caller sets its CI and its
   release separately
   ([#1134](https://github.com/vergil-project/vergil-actions/issues/1134);
