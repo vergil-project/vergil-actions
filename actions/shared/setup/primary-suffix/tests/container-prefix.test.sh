@@ -83,8 +83,9 @@ job_output() {
 
 # has_need <wf> <job> <needed> — the job lists <needed> in its needs.
 has_need() {
-  yq -r ".jobs.\"$2\".needs // [] | (if tag == \"!!str\" then [.] else . end) | .[]" "$1" |
-    grep -qxF "$3"
+  local needs
+  needs="$(yq -r ".jobs.\"$2\".needs // [] | (if tag == \"!!str\" then [.] else . end) | .[]" "$1")"
+  grep -qxF "$3" <<<"$needs"
 }
 
 # resolver_step <wf> <job> <step id> — the step resolves the prefix from the
@@ -141,6 +142,7 @@ problems() {
     fi
   done < <(yq -r '.. | select(tag == "!!str") | select(contains("ghcr.io/vergil-project/prod-"))' "$wf")
   # Every resolver step is fed by the caller's input.
+  # shellcheck disable=SC2016 # yq's `$j` is a yq variable, not a shell one
   while IFS=$'\t' read -r job sid with; do
     [ -n "$job" ] || continue
     needs_input=1
