@@ -21,9 +21,12 @@ on:
         type: boolean
         default: true
       run-codeql:
+        # Deprecated: CodeQL was removed under v2.1 (its licence does not allow
+        # it on the Forgejo forge). Kept so consumers passing it do not error;
+        # remove in a coordinated follow-up once no consumer passes it.
         description: >-
-          Run CodeQL analysis.
-          Disable for languages CodeQL does not support (e.g. shell).
+          Deprecated; has no effect and will be removed. CodeQL is no longer
+          run.
         type: boolean
         default: true
       container-suffix:
@@ -44,42 +47,6 @@ permissions:
   security-events: write
 
 jobs:
-  codeql:
-    name: codeql
-    if: ${{ inputs.run-security && inputs.run-codeql }}
-    runs-on: ubuntu-24.04
-    # No container: CodeQL autobuild for compiled languages (go, rust)
-    # needs the language toolchain on PATH. The prod-base image has none, and
-    # language images (prod-go, prod-rust, …) are published per-version only —
-    # there is no prod-<lang>:latest tag to default to. The bare ubuntu-24.04
-    # runner ships all the toolchains autobuild needs, and ./actions/shared/setup/vergil
-    # installs vergil-tooling there for the SARIF-evaluation step. See issue #658.
-    permissions:
-      contents: read
-      security-events: write
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
-
-      - name: Install vergil-tooling
-        uses: ./actions/shared/setup/vergil
-
-      - name: Run CodeQL analysis
-        uses: ./actions/ci/security/codeql
-        with:
-          language: ${{ inputs.language }}
-
-      # Upload the CodeQL SARIF as an evidence partial UNCONDITIONALLY —
-      # independent of the code-scanning upload — so the release harvester
-      # reads artifacts only and never touches the code-scanning API (spec §7).
-      - name: Upload CodeQL SARIF evidence partial
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: ci-evidence-security-part-codeql
-          path: ${{ runner.temp }}/codeql-sarif
-          if-no-files-found: warn
-
   trivy:
     name: trivy
     if: ${{ inputs.run-security }}
@@ -159,18 +126,14 @@ jobs:
     name: evidence
     # Consolidate every scanner's SARIF partial into the single
     # ci-evidence-security artifact the harvester expects. Runs once the
-    # scanners have settled: trivy and semgrep must have passed, and codeql
-    # must have passed when run-codeql is true, or been skipped when it is
-    # false. Only run-codeql false accepts a skipped codeql job;
-    # actions/ci/evidence/tests/security-gate.test.sh pins it. A failed
-    # scanner means the security gate failed, so no evidence is emitted
+    # scanners have settled: trivy and semgrep must both have succeeded.
+    # A skipped or failed scanner fails the gate, so no evidence is emitted
     # and — per the publish invariant — nothing is released.
-    needs: [codeql, trivy, semgrep]
+    # actions/ci/evidence/tests/security-gate.test.sh pins this gate.
+    needs: [trivy, semgrep]
     if: >-
       ${{ always() && needs.trivy.result == 'success' &&
-      needs.semgrep.result == 'success' &&
-      ((inputs.run-codeql && needs.codeql.result == 'success') ||
-      (!inputs.run-codeql && needs.codeql.result == 'skipped')) }}
+      needs.semgrep.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -187,16 +150,12 @@ jobs:
 
       # The tools are the scanners whose SARIF the gate holds (issue #1215).
       # This job runs only when trivy and semgrep passed, so both are always
-      # named; codeql is named only when its job ran and passed, never when
-      # it was skipped (run-codeql false). Each scanner job that
-      # uploads a ci-evidence-security-part-<scanner> partial must appear
-      # here; actions/ci/evidence/tests/security-tools.test.sh checks it.
+      # named. Each scanner job that uploads a
+      # ci-evidence-security-part-<scanner> partial must appear here;
+      # actions/ci/evidence/tests/security-tools.test.sh checks it.
       - name: Emit ci-evidence-security artifact
         uses: ./actions/ci/evidence/emit
         with:
           gate: security
           files: security-sarif/*.sarif
-          tools: >-
-            ${{ needs.codeql.result == 'success' &&
-            '[{"name":"codeql"},{"name":"trivy"},{"name":"semgrep"}]' ||
-            '[{"name":"trivy"},{"name":"semgrep"}]' }}
+          tools: '[{"name":"trivy"},{"name":"semgrep"}]'

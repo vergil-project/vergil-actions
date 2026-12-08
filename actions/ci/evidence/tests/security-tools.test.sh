@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 #
 # Test that the security gate's evidence.json names the scanners whose SARIF
-# it holds (issue #1215). Before this, ci-security's evidence job passed no
-# `tools` to the emit action, so the gate's manifest entry said
-# `"tools": []` beside three SARIF reports.
+# it holds (issue #1215, epic vergil-project/.github#2029 step 2). Before
+# this, ci-security's evidence job passed no `tools` to the emit action, so
+# the gate's manifest entry said `"tools": []` beside three SARIF reports.
+# The tools list is now a fixed JSON array: the scanners are trivy and
+# semgrep, and the codeql scanner is gone.
 #
 # Framework-free and developer-runnable: `bash security-tools.test.sh`. CI
 # runs it from .github/workflows/smoke-setup-vergil.yml. It needs `yq`
@@ -11,16 +13,16 @@
 #
 # In ci-security.yml, a scanner is a job with a step that uploads a
 # `ci-evidence-security-part-<scanner>` artifact. The checks:
-#   * the evidence job's `if` requires every scanner but codeql to have
-#     succeeded, so naming those scanners unconditionally is true;
-#   * the "Emit ci-evidence-security artifact" step's `tools` is
-#     `needs.codeql.result == 'success' && '<A>' || '<B>'`, where <A> names
-#     every scanner and <B> every scanner but codeql (a skipped codeql job
-#     writes no SARIF, so it is not named), each a JSON array of
-#     {"name": "<scanner>"} objects.
-# The same checks then run against two broken copies of the workflow (a
-# scanner missing from the tools, and a scanner partial the tools do not
-# name), which must fail, so the test is shown to catch the drift it guards.
+#   * the evidence job's `if` requires every scanner to have succeeded, so
+#     naming those scanners unconditionally is true;
+#   * the "Emit ci-evidence-security artifact" step's `tools` is a fixed
+#     JSON array of {"name": "<scanner>"} objects, with no expression (no
+#     `needs.<job>.result` conditional), whose names equal the set of
+#     scanners the workflow uploads a partial for.
+# The same checks then run against broken copies of the workflow (a scanner
+# missing from the tools, a scanner partial the tools do not name, and a
+# tools expression that depends on a job result), which must fail, so the
+# test is shown to catch the drift it guards.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -70,20 +72,19 @@ names_of() {
 # check_workflow <workflow> — prints the first problem found and fails, or
 # succeeds silently.
 check_workflow() {
-  local wf="$1" all want_a want_b tools arrays a b evidence_if s
+  local wf="$1" all tools evidence_if s names
   all="$(scanners "$wf")"
   if [ -z "$all" ]; then
     echo "no job uploads a ci-evidence-security-part-* artifact"
     return 1
   fi
-  if ! grep -qxF codeql <<<"$all"; then
-    echo "no codeql scanner partial"
+  if ! grep -qxF trivy <<<"$all" || ! grep -qxF semgrep <<<"$all"; then
+    echo "the scanner partials are [$(tr '\n' ' ' <<<"$all")], not trivy and semgrep"
     return 1
   fi
 
   evidence_if="$(yq -r '.jobs.evidence.if' "$wf")"
   while IFS= read -r s; do
-    [ "$s" = codeql ] && continue
     if ! grep -qF "needs.${s}.result == 'success'" <<<"$evidence_if"; then
       echo "the evidence job's if does not require ${s} to succeed"
       return 1
@@ -96,30 +97,17 @@ check_workflow() {
     echo "the '${emit_step}' step passes no tools"
     return 1
   fi
-  if ! grep -qF "needs.codeql.result == 'success' &&" <<<"$tools"; then
-    echo "the tools are not chosen on needs.codeql.result == 'success'"
+  if grep -qF '${{' <<<"$tools"; then
+    echo "the tools are an expression, not a fixed JSON array"
     return 1
   fi
-  arrays="$(grep -oE "'\[[^']*\]'" <<<"$tools" | sed "s/^'//;s/'\$//")"
-  if [ "$(wc -l <<<"$arrays")" -ne 2 ]; then
-    echo "the tools expression does not hold exactly two JSON arrays"
+  if ! names="$(names_of "$tools" 2>/dev/null)"; then
+    echo "the tools are not a JSON array of {\"name\": ...} objects"
     return 1
   fi
-  if ! a="$(names_of "$(sed -n 1p <<<"$arrays")" 2>/dev/null)" ||
-    ! b="$(names_of "$(sed -n 2p <<<"$arrays")" 2>/dev/null)"; then
-    echo "a tools array is not a JSON array of {\"name\": ...} objects"
-    return 1
-  fi
-  want_a="$all"
-  want_b="$(grep -vxF codeql <<<"$all")"
-  if [ "$a" != "$want_a" ]; then
-    echo "with codeql passed, the tools name [$(tr '\n' ' ' <<<"$a")]," \
-      "not every scanner [$(tr '\n' ' ' <<<"$want_a")]"
-    return 1
-  fi
-  if [ "$b" != "$want_b" ]; then
-    echo "with codeql skipped, the tools name [$(tr '\n' ' ' <<<"$b")]," \
-      "not [$(tr '\n' ' ' <<<"$want_b")]"
+  if [ "$names" != "$all" ]; then
+    echo "the tools name [$(tr '\n' ' ' <<<"$names")]," \
+      "not every scanner [$(tr '\n' ' ' <<<"$all")]"
     return 1
   fi
 }
@@ -143,11 +131,22 @@ expect_broken() {
   fi
 }
 
-# A scanner dropped from the tools, leaving both arrays valid JSON.
-yq ".jobs.evidence.steps[] |= (select(.name == \"${emit_step}\") .with.tools |=
-  sub(\",\\{\\\"name\\\":\\\"semgrep\\\"\\}\"; \"\"))" "$workflow" \
-  >"${tmp}/dropped.yml"
+# set_tools <tools-value> <output-file> — the workflow with the emit step's
+# tools set to the given value.
+set_tools() {
+  TOOLS="$1" yq "(.jobs.evidence.steps[] |
+    select(.name == \"${emit_step}\") | .with.tools) = strenv(TOOLS)" \
+    "$workflow" >"$2"
+}
+
+# A scanner dropped from the tools, leaving a valid JSON array.
+set_tools '[{"name":"trivy"}]' "${tmp}/dropped.yml"
 expect_broken "detects-a-scanner-missing-from-the-tools" "${tmp}/dropped.yml"
+
+# A tools expression that depends on a job result, as the codeql branch did.
+set_tools '${{ needs.trivy.result == '"'"'success'"'"' && '"'"'[{"name":"trivy"},{"name":"semgrep"}]'"'"' || '"'"'[{"name":"trivy"}]'"'"' }}' \
+  "${tmp}/conditional.yml"
+expect_broken "detects-a-tools-expression-on-a-job-result" "${tmp}/conditional.yml"
 
 # A new scanner partial the tools do not name, required by the evidence job.
 yq '.jobs.extra = {"runs-on": "ubuntu-24.04", "steps": [{"uses":
