@@ -5,7 +5,7 @@
 # runs the shared actions/package/image-prefix action as its `images` step,
 # which rewrites the `ghcr.io/vergil-project/prod-pkg-` start of every cell's
 # image in the `vrg-package matrix` outputs to `<prefix>-pkg-`, passes the
-# outputs on byte for byte with the default `prod`, and fails on any other
+# outputs on byte for byte with `prod`, and fails on an empty or any other
 # prefix or on a missing or malformed output.
 #
 # Framework-free and developer-runnable: `bash package-image-prefix.test.sh`.
@@ -287,10 +287,11 @@ if [ ! -s "$script" ]; then
   fail_case "image-prefix-script" "actions/package/image-prefix/apply.sh is missing or empty"
 else
   case_prod_passes_through "prod-passes-outputs-through-byte-for-byte" prod
-  case_prod_passes_through "empty-prefix-means-prod" ""
   case_dev_rewrites
   case_empty_matrix "prod-passes-an-empty-matrix-through" prod
   case_empty_matrix "dev-passes-an-empty-matrix-through" dev
+  refuse_case "rejects-an-empty-prefix" "" "$build_in" "$test_in" \
+    "package/image-prefix: container-prefix is empty"
   refuse_case "rejects-an-unknown-prefix" staging "$build_in" "$test_in" \
     "invalid container-prefix input 'staging' (expected prod or dev)"
   refuse_case "rejects-a-prefix-with-a-path" "dev-pkg-x/../prod" "$build_in" "$test_in" \
