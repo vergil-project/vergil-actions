@@ -92,7 +92,7 @@ reported=(
   "cd-docs.yml|report|docs-deploy-develop|deploy"
   "cd-docs-refresh.yml|report|docs-refresh|refresh"
   "publish-index.yml|report|publish-index|build-index,deploy"
-  "nightly-harnesses.yml|report|harness-nightly|branch-sweep,cd-docs,cd-release,ops-report,publish-index,registry-publish,setup-vergil"
+  "nightly-harnesses.yml|report|harness-nightly|branch-sweep,cd-docs,cd-release,ops-report,publish-index,registry-publish,setup-vergil,version-bump"
 )
 
 tmp="$(mktemp -d)"
