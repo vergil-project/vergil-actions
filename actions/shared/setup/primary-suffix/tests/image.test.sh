@@ -84,11 +84,20 @@ q() {
   yq -r "$2" "${workflows}/$1"
 }
 
-want_container="ghcr.io/vergil-project/\${{ inputs.container-prefix || 'prod' }}-\${{ needs.setup.outputs.primary-container-suffix }}:\${{ needs.setup.outputs.primary-container-tag }}"
+# prefix_job <workflow file> — the job whose container-prefix output resolves
+# the image prefix of these workflows' release-style images.
+prefix_job() {
+  case "$1" in
+    ci-quality.yml) echo matrix ;;
+    ci-version-bump.yml) echo setup ;;
+    cd-release.yml) echo package-matrix ;;
+    *) printf 'no prefix job known for %s\n' "$1" >&2; exit 1 ;;
+  esac
+}
 
 # case_structure <workflow file> <job>
 case_structure() {
-  local wf="$1" job="$2" name step
+  local wf="$1" job="$2" name step prefix want
   name="${wf%.yml}-${job}-runs-on-the-resolved-image"
   if [ ! -f "${workflows}/${wf}" ]; then
     fail_case "$name" "no workflow ${wf}"
@@ -128,8 +137,14 @@ case_structure() {
     fail_case "$name" "${job} does not need setup"
     return 0
   fi
+  prefix="$(prefix_job "$wf")"
+  if ! grep -qx "$prefix" <<<"$(q "$wf" ".jobs.\"${job}\".needs | [.] | flatten | .[]")"; then
+    fail_case "$name" "${job} does not need ${prefix}, which resolves the prefix"
+    return 0
+  fi
+  want="ghcr.io/vergil-project/\${{ needs.${prefix}.outputs.container-prefix }}-\${{ needs.setup.outputs.primary-container-suffix }}:\${{ needs.setup.outputs.primary-container-tag }}"
   expect "$name" "${job} container" "$(q "$wf" ".jobs.\"${job}\".container")" \
-    "$want_container" || return 0
+    "$want" || return 0
   pass_case "$name"
 }
 
@@ -219,11 +234,12 @@ out() {
 }
 
 # render_image <workflow file> <job> <suffix> — fill in the job's container
-# expression with the default prefix, <suffix> and derive's tag.
+# expression with prod (the prefix a repo without [container].prefix resolves
+# to), <suffix> and derive's tag.
 render_image() {
   local image
   image="$(q "$1" ".jobs.\"$2\".container")"
-  image="${image//"\${{ inputs.container-prefix || 'prod' }}"/prod}"
+  image="$(sed -E 's/\$\{\{ needs\.[A-Za-z0-9_-]+\.outputs\.container-prefix \}\}/prod/' <<<"$image")"
   image="${image//"\${{ needs.setup.outputs.primary-container-suffix }}"/$3}"
   image="${image//"\${{ needs.setup.outputs.primary-container-tag }}"/$(out primary-container-tag)}"
   printf '%s' "$image"
