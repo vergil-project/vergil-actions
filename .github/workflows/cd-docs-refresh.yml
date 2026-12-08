@@ -23,9 +23,12 @@ on:
         type: string
         default: docs/site/mkdocs.yml
       container-prefix:
-        description: Container image name prefix (prod or dev). Defaults to "prod".
+        description: >-
+          Container image name prefix (prod or dev). Empty resolves it with
+          vrg-container-prefix (the repo's [container].prefix, prod when unset).
         type: string
-        default: prod
+        required: false
+        default: ""
     # The org automation App's credentials (epic vergil-project/.github#1494),
     # used by the report job and forwarded to the nested cd-docs.yml call,
     # whose deploy pushes gh-pages with an App token (spec §5.4). Declared
@@ -44,6 +47,29 @@ permissions:
   contents: read
 
 jobs:
+  # The image prefix for the report job: the caller's container-prefix, or the
+  # repo's [container].prefix (prod when unset) from vrg-container-prefix. The
+  # refresh job passes the input on unchanged, and cd-docs.yml resolves it itself.
+  container-prefix:
+    name: container-prefix
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      container-prefix: ${{ steps.container-prefix.outputs.prefix }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Install vergil-tooling
+        uses: ./actions/shared/setup/vergil
+
+      - name: Resolve the container image prefix
+        id: container-prefix
+        uses: ./actions/shared/setup/container-prefix
+        with:
+          container-prefix: ${{ inputs.container-prefix }}
+
   refresh:
     # Fully-qualified so this nested reusable resolves when cd-docs-refresh is
     # called cross-repo (a relative ./ ref does not); @develop is frozen to the
@@ -75,13 +101,13 @@ jobs:
   # actions/ops/report/tests/reporting-jobs.test.sh guards this layout.
   report:
     name: report
-    needs: refresh
+    needs: [container-prefix, refresh]
     if: always()
     runs-on: ubuntu-24.04
     environment: automation
     permissions:
       contents: read
-    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+    container: ghcr.io/vergil-project/${{ needs.container-prefix.outputs.container-prefix }}-base:latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v6

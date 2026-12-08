@@ -12,9 +12,12 @@ on:
         type: string
         default: docs/site/mkdocs.yml
       container-prefix:
-        description: Container image name prefix (prod or dev). Defaults to "prod".
+        description: >-
+          Container image name prefix (prod or dev). Empty resolves it with
+          vrg-container-prefix (the repo's [container].prefix, prod when unset).
         type: string
-        default: prod
+        required: false
+        default: ""
       report:
         description: >-
           Report this run's result to the org's operations queue (epic
@@ -46,13 +49,38 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The image prefix for the deploy and report jobs: the caller's
+  # container-prefix, or the repo's [container].prefix (prod when unset) from
+  # vrg-container-prefix. A job of its own, with no environment, so the
+  # environment-protected jobs keep their steps.
+  container-prefix:
+    name: container-prefix
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      container-prefix: ${{ steps.container-prefix.outputs.prefix }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Install vergil-tooling
+        uses: ./actions/shared/setup/vergil
+
+      - name: Resolve the container image prefix
+        id: container-prefix
+        uses: ./actions/shared/setup/container-prefix
+        with:
+          container-prefix: ${{ inputs.container-prefix }}
+
   deploy:
     name: docs
+    needs: container-prefix
     runs-on: ubuntu-24.04
     # The App keys live only in the automation environment, whose branch
     # policy admits develop and main (epic vergil-project/.github#1384).
     environment: automation
-    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+    container: ghcr.io/vergil-project/${{ needs.container-prefix.outputs.container-prefix }}-base:latest
     # Pin uv's interpreter source to the image (spec §6.5 of epic
     # vergil-project/.github#407): every uv command in this job, including the
     # pre-deploy command and `uv run mike`/`uv run mkdocs` for Python repos,
@@ -208,7 +236,7 @@ jobs:
   # actions/ops/report/tests/reporting-jobs.test.sh guards this layout.
   report:
     name: report
-    needs: deploy
+    needs: [container-prefix, deploy]
     if: >-
       always() && inputs.report && github.ref != 'refs/heads/main' &&
       !(startsWith(github.event.head_commit.message, 'Merge pull request #') &&
@@ -217,7 +245,7 @@ jobs:
     environment: automation
     permissions:
       contents: read
-    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+    container: ghcr.io/vergil-project/${{ needs.container-prefix.outputs.container-prefix }}-base:latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
