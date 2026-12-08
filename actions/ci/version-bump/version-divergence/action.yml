@@ -1,9 +1,10 @@
 name: Version divergence gate
 description: >-
   Verifies that the PR branch version differs from the main branch version.
-  Fails the step if the two versions are identical. Before the first release
-  (no release tag exists) the gate is a no-op: there is no published version to
-  diverge from.
+  Fails the step if the two versions are identical, if either version command
+  fails, or if either version is not a well-formed version. Before the first
+  release (no release tag exists) the gate is a no-op: there is no published
+  version to diverge from.
 
 inputs:
   head-version-command:
@@ -83,9 +84,39 @@ runs:
         HEAD_VERSION_CMD: ${{ inputs.head-version-command }}
         MAIN_VERSION_CMD: ${{ inputs.main-version-command }}
       run: |
-        head_version=$(eval "$HEAD_VERSION_CMD")
-        main_version=$(eval "$MAIN_VERSION_CMD" 2>/dev/null) || main_version=""
-        if vrg-version-divergence "$head_version" ${main_version:+"$main_version"}; then
+        # The version commands run as the caller wrote them. Their stderr is
+        # left attached to the log, and a non-zero exit fails the step with
+        # that status: an unreadable version is an error, never a missing
+        # baseline.
+        head_rc=0
+        head_version=$(eval "$HEAD_VERSION_CMD") || head_rc=$?
+        if [ "$head_rc" -ne 0 ]; then
+          echo "::error::Could not read the HEAD (PR branch) version: head-version-command exited ${head_rc}."
+          exit "$head_rc"
+        fi
+        main_rc=0
+        main_version=$(eval "$MAIN_VERSION_CMD") || main_rc=$?
+        if [ "$main_rc" -ne 0 ]; then
+          echo "::error::Could not read the main branch version: main-version-command exited ${main_rc}."
+          exit "$main_rc"
+        fi
+        # A well-formed version is X.Y.Z with an optional PEP 440 or semver
+        # style suffix (1.2.3rc1, 1.2.3.dev0, 1.2.3-beta.1, 1.2.3+build). Empty
+        # or multi-line output is rejected.
+        version_re='^[0-9]+\.[0-9]+\.[0-9]+([-+.]?[0-9A-Za-z.+-]*)?$'
+        if ! [[ "$head_version" =~ $version_re ]]; then
+          echo "::error::The HEAD (PR branch) version is not a well-formed version: ${head_version@Q}."
+          exit 1
+        fi
+        if ! [[ "$main_version" =~ $version_re ]]; then
+          echo "::error::The main branch version is not a well-formed version: ${main_version@Q}."
+          exit 1
+        fi
+        {
+          echo "head_version=${head_version}"
+          echo "main_version=${main_version}"
+        } >> "$GITHUB_OUTPUT"
+        if vrg-version-divergence "$head_version" "$main_version"; then
           echo "diverged=true" >> "$GITHUB_OUTPUT"
         else
           echo "diverged=false" >> "$GITHUB_OUTPUT"
