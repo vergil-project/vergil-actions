@@ -97,7 +97,7 @@ check_workflow() {
     echo "the '${emit_step}' step passes no tools"
     return 1
   fi
-  if grep -qF '${{' <<<"$tools"; then
+  if grep -qF "\${{" <<<"$tools"; then
     echo "the tools are an expression, not a fixed JSON array"
     return 1
   fi
@@ -144,7 +144,7 @@ set_tools '[{"name":"trivy"}]' "${tmp}/dropped.yml"
 expect_broken "detects-a-scanner-missing-from-the-tools" "${tmp}/dropped.yml"
 
 # A tools expression that depends on a job result, as the codeql branch did.
-set_tools '${{ needs.trivy.result == '"'"'success'"'"' && '"'"'[{"name":"trivy"},{"name":"semgrep"}]'"'"' || '"'"'[{"name":"trivy"}]'"'"' }}' \
+set_tools "\${{ needs.trivy.result == 'success' && '[{\"name\":\"trivy\"},{\"name\":\"semgrep\"}]' || '[{\"name\":\"trivy\"}]' }}" \
   "${tmp}/conditional.yml"
 expect_broken "detects-a-tools-expression-on-a-job-result" "${tmp}/conditional.yml"
 
