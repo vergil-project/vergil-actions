@@ -17,10 +17,13 @@
 #
 # The rules, checked on ops-docs-coverage.yml:
 #   * its only trigger is workflow_call, which takes the container-prefix
-#     input (string, default prod) and the secrets APP_CLIENT_ID and
+#     input (string, default empty) and the secrets APP_CLIENT_ID and
 #     APP_PRIVATE_KEY, each `required: true`; the workflow-level permissions
 #     are exactly contents: read;
-#   * its jobs are exactly docs-coverage and report;
+#   * its jobs are exactly container-prefix, docs-coverage and report; the
+#     container-prefix job resolves the input with
+#     ./actions/shared/setup/container-prefix, has no environment, and
+#     docs-coverage needs only it;
 #   * the docs-coverage job is named docs-coverage, in the automation
 #     environment, on ubuntu-24.04, with timeout-minutes 30, the concurrency
 #     group `${{ github.repository }}/docs-coverage` (never cancelled), the
@@ -97,7 +100,7 @@ violations() {
   value="$(yq -r '.on.workflow_call.inputs."container-prefix".type // "<unset>"' "$wf")"
   [ "$value" = "string" ] || printf 'the container-prefix input is not a string: %s\n' "$value"
   value="$(yq -r '.on.workflow_call.inputs."container-prefix".default // "<unset>" | to_string' "$wf")"
-  [ "$value" = "prod" ] || printf 'the container-prefix default is not prod: %s\n' "$value"
+  [ "$value" = "" ] || printf 'the container-prefix default is not empty: %s\n' "$value"
 
   for secret in APP_CLIENT_ID APP_PRIVATE_KEY; do
     value="$(yq -r ".on.workflow_call.secrets.${secret}.required // \"<unset>\" | to_string" "$wf")"
@@ -111,10 +114,18 @@ violations() {
   fi
 
   jobs="$(yq -r '(.jobs // {}) | keys | sort | join(",")' "$wf")"
-  if [ "$jobs" != "docs-coverage,report" ]; then
-    printf 'the jobs are not exactly docs-coverage,report: %s\n' "${jobs:-<none>}"
+  if [ "$jobs" != "container-prefix,docs-coverage,report" ]; then
+    printf 'the jobs are not exactly container-prefix,docs-coverage,report: %s\n' "${jobs:-<none>}"
     return 0
   fi
+
+  value="$(yq -r '.jobs."container-prefix".environment // "<unset>" | to_string' "$wf")"
+  [ "$value" = "<unset>" ] || printf 'the container-prefix job has an environment: %s\n' "$value"
+  value="$(yq -r '[.jobs."container-prefix".steps[] | select(.uses == "./actions/shared/setup/container-prefix") | .with."container-prefix"] | join(",")' "$wf")"
+  [ "$value" = '${{ inputs.container-prefix }}' ] ||
+    printf 'the container-prefix job does not resolve the input: %s\n' "$value"
+  value="$(yq -r "${job}.needs // [] | (if tag == \"!!str\" then [.] else . end) | join(\",\")" "$wf")"
+  [ "$value" = "container-prefix" ] || printf 'the docs-coverage job needs are not exactly container-prefix: %s\n' "$value"
 
   value="$(yq -r "${job}.name // \"<unset>\"" "$wf")"
   [ "$value" = "docs-coverage" ] || printf 'the job name is not docs-coverage: %s\n' "$value"
@@ -131,7 +142,7 @@ violations() {
     printf 'the job has an if:\n'
   fi
   value="$(yq -r "${job}.container // \"<unset>\"" "$wf")"
-  [ "$value" = 'ghcr.io/vergil-project/${{ inputs.container-prefix || '"'"'prod'"'"' }}-base:latest' ] ||
+  [ "$value" = 'ghcr.io/vergil-project/${{ needs.container-prefix.outputs.container-prefix }}-base:latest' ] ||
     printf 'the job container is not the prefixed base image: %s\n' "$value"
   if [ "$(yq -r "[${job} | .. | select(tag == \"!!map\") | select(has(\"continue-on-error\"))] | length" "$wf")" != "0" ]; then
     printf 'the job sets continue-on-error\n'
@@ -323,13 +334,13 @@ case_fixtures() {
     "the workflow_call inputs are not exactly container-prefix"
   expect_caught "fixture-prefix-default-caught" \
     '.on.workflow_call.inputs."container-prefix".default = "dev"' \
-    "the container-prefix default is not prod"
+    "the container-prefix default is not empty"
   expect_caught "fixture-workflow-write-permission-caught" \
     '.permissions.contents = "write"' \
     "the workflow permissions are not exactly contents: read"
   expect_caught "fixture-extra-job-caught" \
     '.jobs.extra = .jobs.report' \
-    "the jobs are not exactly docs-coverage,report"
+    "the jobs are not exactly container-prefix,docs-coverage,report"
   expect_caught "fixture-job-renamed-caught" \
     '.jobs."docs-coverage".name = "coverage"' \
     "the job name is not docs-coverage"
