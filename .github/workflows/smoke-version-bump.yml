@@ -9,6 +9,7 @@ name: Smoke - ci/version-bump
 # on GitHub's ubuntu runners) and no network.
 
 on:
+  workflow_call:
   workflow_dispatch:
   pull_request:
     paths:

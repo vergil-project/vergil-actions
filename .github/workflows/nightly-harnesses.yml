@@ -45,6 +45,9 @@ jobs:
   registry-publish:
     uses: ./.github/workflows/smoke-registry-publish.yml
 
+  version-bump:
+    uses: ./.github/workflows/smoke-version-bump.yml
+
   # No concurrency group: GitHub keeps one pending run per group and cancels
   # the older, which would drop a report.
   report:
@@ -57,6 +60,7 @@ jobs:
       - publish-index
       - registry-publish
       - setup-vergil
+      - version-bump
     if: always()
     runs-on: ubuntu-24.04
     environment: automation
@@ -76,7 +80,7 @@ jobs:
           VRG_TRUSTED_AUTHORS: ${{ vars.VRG_TRUSTED_AUTHORS }}
         with:
           job: harness-nightly
-          results: ${{ needs.branch-sweep.result }},${{ needs.cd-docs.result }},${{ needs.cd-release.result }},${{ needs.ops-report.result }},${{ needs.publish-index.result }},${{ needs.registry-publish.result }},${{ needs.setup-vergil.result }}
+          results: ${{ needs.branch-sweep.result }},${{ needs.cd-docs.result }},${{ needs.cd-release.result }},${{ needs.ops-report.result }},${{ needs.publish-index.result }},${{ needs.registry-publish.result }},${{ needs.setup-vergil.result }},${{ needs.version-bump.result }}
           app-client-id: ${{ secrets.APP_CLIENT_ID }}
           app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
 
