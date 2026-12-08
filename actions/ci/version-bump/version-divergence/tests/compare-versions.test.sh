@@ -105,8 +105,9 @@ expect_rc() {
 
 # expect_error <name> <substring> — an ::error:: line contains the substring.
 expect_error() {
-  if grep -qF -- "::error::" <<<"$LAST_OUT" &&
-    grep -F -- "::error::" <<<"$LAST_OUT" | grep -qF -- "$2"; then
+  local error_lines
+  error_lines="$(grep -F -- "::error::" <<<"$LAST_OUT" || true)"
+  if [[ "$error_lines" == *"$2"* ]]; then
     pass_case "$1"
   else
     fail_case "$1" "no ::error:: containing '$2'; output: ${LAST_OUT}"
