@@ -6640,6 +6640,8 @@
       
         
       
+        
+      
     
     
     
@@ -6753,6 +6755,34 @@
     
   
     shared/setup/primary-suffix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="shared-setup-container-prefix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    shared/setup/container-prefix
   
 
     
@@ -8355,6 +8385,10 @@ definition and optional supporting scripts.</p>
   single-container job's image suffix from the resolver's primary version,
   with the caller's <code>container-suffix</code> as a must-match cross-check
   (auto-wired into <code>ci-quality</code>, <code>ci-version-bump</code> and <code>cd-release</code>).</li>
+<li><strong><a href="shared-setup-container-prefix/">shared/setup/container-prefix</a></strong> — Resolves
+  a reusable workflow's container image prefix (<code>prod</code> or <code>dev</code>): the caller's
+  explicit <code>container-prefix</code>, else what <code>vrg-container-prefix</code> prints for the
+  repository. It fails rather than defaulting to <code>prod</code> silently.</li>
 <li><strong><a href="shared-setup-system-packages/">shared/setup/system-packages</a></strong> — Installs
   a repository's declared <code>[container].system-packages</code> on CI test jobs
   (test-runtime only; auto-wired into <code>ci-test</code>).</li>

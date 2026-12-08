@@ -6638,6 +6638,8 @@
       
         
       
+        
+      
     
     
     
@@ -6751,6 +6753,34 @@
     
   
     shared/setup/primary-suffix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../actions/shared-setup-container-prefix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    shared/setup/container-prefix
   
 
     
@@ -8375,8 +8405,8 @@ run.</p>
 <td><code>container-prefix</code></td>
 <td>string</td>
 <td>no</td>
-<td><code>prod</code></td>
-<td>Image name prefix (<code>prod</code> or <code>dev</code>) for the <code>semgrep</code> job's <code>&lt;prefix&gt;-base:latest</code> container</td>
+<td><code>""</code></td>
+<td>Image name prefix (<code>prod</code> or <code>dev</code>) for the <code>semgrep</code> job's <code>&lt;prefix&gt;-base:latest</code> container. Empty resolves it with <code>vrg-container-prefix</code> (the repo's <code>[container].prefix</code>, <code>prod</code> when unset); see <a href="../#container-image-prefix">Container image prefix</a>.</td>
 </tr>
 <tr>
 <td><code>run-standards</code></td>
@@ -8465,7 +8495,9 @@ own SARIF analysis checks (<code>Trivy</code>, <code>Semgrep OSS</code>); see
 <ul>
 <li>The <code>semgrep</code> job runs inside the
   <code>ghcr.io/vergil-project/&lt;container-prefix&gt;-base:latest</code> container
-  (<code>prod-base</code> by default). Semgrep never executes the target code, so it
+  (<code>prod-base</code> unless the repo's <code>[container].prefix</code> or an explicit
+  <code>container-prefix</code> says otherwise; see
+  <a href="../#container-image-prefix">Container image prefix</a>). Semgrep never executes the target code, so it
   needs no language runtime.</li>
 <li>The <code>trivy</code> job runs directly on <code>ubuntu-24.04</code>, with no container.</li>
 <li>Each scanner job uploads its <strong>unfiltered</strong> SARIF as an evidence partial,

@@ -6638,6 +6638,8 @@
       
         
       
+        
+      
     
     
     
@@ -6751,6 +6753,34 @@
     
   
     shared/setup/primary-suffix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../actions/shared-setup-container-prefix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    shared/setup/container-prefix
   
 
     
@@ -8477,8 +8507,8 @@ missing reports a <code>missing-marker</code> finding and fails.</p>
 <td><code>container-prefix</code></td>
 <td>string</td>
 <td>no</td>
-<td><code>prod</code></td>
-<td>Container image name prefix (<code>prod</code> or <code>dev</code>)</td>
+<td><code>""</code></td>
+<td>Container image name prefix (<code>prod</code> or <code>dev</code>). Empty resolves it with <code>vrg-container-prefix</code> (the repo's <code>[container].prefix</code>, <code>prod</code> when unset); see <a href="../#container-image-prefix">Container image prefix</a>.</td>
 </tr>
 </tbody>
 </table>

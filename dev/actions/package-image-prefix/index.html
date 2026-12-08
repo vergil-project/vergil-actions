@@ -6640,6 +6640,8 @@
       
         
       
+        
+      
     
     
     
@@ -6753,6 +6755,34 @@
     
   
     shared/setup/primary-suffix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../shared-setup-container-prefix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    shared/setup/container-prefix
   
 
     
@@ -8342,7 +8372,7 @@ outputs of <code>vrg-package matrix</code>. <code>vrg-package matrix</code> name
 <code>ghcr.io/vergil-project/prod-pkg-&lt;distro&gt;:&lt;version&gt;</code>. With
 <code>container-prefix: dev</code> this action rewrites the <code>prod-pkg-</code> start of each
 image to <code>dev-pkg-</code>, so the package jobs run on the development package
-images. With the default <code>prod</code> both outputs are passed on byte for byte.</p>
+images. With <code>prod</code> both outputs are passed on byte for byte.</p>
 <p>This action is <strong>wired automatically</strong> into the <code>matrix</code> job of
 <a href="../../workflows/ci-package/#container-prefix"><code>ci-package</code></a> and the
 <code>package-matrix</code> job of
@@ -8375,9 +8405,9 @@ do not add it themselves. They set the workflow's <code>container-prefix</code> 
 <tbody>
 <tr>
 <td><code>container-prefix</code></td>
-<td>No</td>
-<td><code>prod</code></td>
-<td>The calling workflow's <code>container-prefix</code>: <code>prod</code> or <code>dev</code>. An empty value means <code>prod</code>.</td>
+<td>Yes</td>
+<td>—</td>
+<td>The resolved container prefix, from <a href="../shared-setup-container-prefix/"><code>shared/setup/container-prefix</code></a>: <code>prod</code> or <code>dev</code>. Must be non-empty: an empty value fails rather than meaning <code>prod</code>.</td>
 </tr>
 <tr>
 <td><code>build</code></td>
@@ -8424,7 +8454,7 @@ do not add it themselves. They set the workflow's <code>container-prefix</code> 
 <h2 id="checks">Checks<a class="headerlink" href="#checks" title="Permanent link">&para;</a></h2>
 <p>The step fails with an <code>::error::</code> annotation, and writes no output, when:</p>
 <ul>
-<li><code>container-prefix</code> is not <code>prod</code>, <code>dev</code> or empty;</li>
+<li><code>container-prefix</code> is empty, or is not <code>prod</code> or <code>dev</code>;</li>
 <li><code>build</code> or <code>test</code> is empty;</li>
 <li><code>build</code> or <code>test</code> is not a one-line JSON array of objects that each have a
   string <code>image</code>.</li>

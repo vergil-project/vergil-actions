@@ -6638,6 +6638,8 @@
       
         
       
+        
+      
     
     
     
@@ -6751,6 +6753,34 @@
     
   
     shared/setup/primary-suffix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../actions/shared-setup-container-prefix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    shared/setup/container-prefix
   
 
     
@@ -8396,8 +8426,9 @@ running to GitHub's 6-hour limit.</p>
 <h2 id="container-prefix">Container prefix<a class="headerlink" href="#container-prefix" title="Permanent link">&para;</a></h2>
 <p><code>vrg-package matrix</code> names every cell's image
 <code>ghcr.io/vergil-project/prod-pkg-&lt;distro&gt;:&lt;version&gt;</code>. The optional
-<code>container-prefix</code> input (<code>prod</code> or <code>dev</code>; default <code>prod</code>, which an empty
-value also means) picks the image
+<code>container-prefix</code> input (<code>prod</code> or <code>dev</code>; default empty, which resolves to the
+repo's <code>[container].prefix</code> through <code>vrg-container-prefix</code>, <code>prod</code> when unset; see
+<a href="../#container-image-prefix">Container image prefix</a>) picks the image
 variant: with <code>dev</code>, the <code>matrix</code> job rewrites the <code>prod-pkg-</code> start of each
 image in its <code>build</code> and <code>test</code> outputs to <code>dev-pkg-</code>, so the build and
 install-test jobs run on the development package images. Nothing else in the
@@ -8413,7 +8444,7 @@ images without moving its release, or the other way round.</p>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">package</span><span class="p">:</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">vergil-project/vergil-actions/.github/workflows/ci-package.yml@v2.1</span>
 <a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="nt">with</span><span class="p">:</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">      </span><span class="nt">container-prefix</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dev</span><span class="w">  </span><span class="c1"># optional; omit for prod</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">      </span><span class="nt">container-prefix</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dev</span><span class="w">  </span><span class="c1"># optional; omit to use the repo's [container].prefix</span>
 </code></pre></div>
 
 
