@@ -22,7 +22,8 @@
 #     are exactly contents: read;
 #   * its jobs are exactly container-prefix, docs-coverage and report; the
 #     container-prefix job resolves the input with
-#     ./actions/shared/setup/container-prefix, has no environment, and
+#     ./actions/shared/setup/container-prefix, is in the automation
+#     environment (the gate requires one, #1428), and
 #     docs-coverage needs only it;
 #   * the docs-coverage job is named docs-coverage, in the automation
 #     environment, on ubuntu-24.04, with timeout-minutes 30, the concurrency
@@ -120,7 +121,7 @@ violations() {
   fi
 
   value="$(yq -r '.jobs."container-prefix".environment // "<unset>" | to_string' "$wf")"
-  [ "$value" = "<unset>" ] || printf 'the container-prefix job has an environment: %s\n' "$value"
+  [ "$value" = "automation" ] || printf 'the container-prefix job environment is not automation: %s\n' "$value"
   value="$(yq -r '[.jobs."container-prefix".steps[] | select(.uses == "./actions/shared/setup/container-prefix") | .with."container-prefix"] | join(",")' "$wf")"
   [ "$value" = '${{ inputs.container-prefix }}' ] ||
     printf 'the container-prefix job does not resolve the input: %s\n' "$value"
