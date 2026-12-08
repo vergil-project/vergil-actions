@@ -15,9 +15,11 @@
 #
 # Three kinds of case:
 #   * structure, per workflow — the input is declared (string, optional,
-#     default prod), the matrix job's package outputs come from the `images`
+#     default empty: resolved in CI by ./actions/shared/setup/container-prefix),
+#     the matrix job resolves that prefix in a container-prefix step before its
+#     `images` step, the matrix job's package outputs come from the `images`
 #     step, which runs actions/package/image-prefix after the resolve step
-#     (and, in ci-package.yml, after the [package] check) with the workflow's
+#     (and, in ci-package.yml, after the [package] check) with the resolved
 #     prefix and the resolved outputs, and the package jobs run in each
 #     cell's `image`.
 #   * structure, the action — its inputs reach apply.sh through env (never
@@ -67,7 +69,7 @@ input_case() {
   local q='.on.workflow_call.inputs."container-prefix"'
   expect "$name" "type" "$(yq -r "${q}.type" "$wf")" "string" || return 0
   expect "$name" "required" "$(yq -r "${q}.required // false" "$wf")" "false" || return 0
-  expect "$name" "default" "$(yq -r "${q}.default" "$wf")" "prod" || return 0
+  expect "$name" "default" "$(yq -r "${q}.default" "$wf")" "" || return 0
   case "$(yq -r "${q}.description" "$wf")" in
     *"prod or dev"*) ;;
     *)
@@ -87,15 +89,21 @@ wiring_case() {
   local file="$1" mjob="$2" after="$3" outs="$4"
   shift 4
   local wf="${workflows}/${file}" name="${file}-images-step-wiring"
-  local out out_list pair job key names idx at_resolve="" at_after="" at_images=""
+  local out out_list pair job key names idx at_prefix="" at_resolve="" at_after="" at_images=""
   local step=".jobs.\"${mjob}\".steps[] | select(.id == \"images\")"
   expect "$name" "images step uses" "$(yq -r "${step} | .uses" "$wf")" \
     "./actions/package/image-prefix" || return 0
   # shellcheck disable=SC2016 # literal GitHub Actions expressions the workflow must contain
   {
+    expect "$name" "prefix step uses" \
+      "$(yq -r ".jobs.\"${mjob}\".steps[] | select(.id == \"container-prefix\") | .uses" "$wf")" \
+      "./actions/shared/setup/container-prefix" || return 0
+    expect "$name" "prefix step input" \
+      "$(yq -r ".jobs.\"${mjob}\".steps[] | select(.id == \"container-prefix\") | .with.\"container-prefix\"" "$wf")" \
+      '${{ inputs.container-prefix }}' || return 0
     expect "$name" "container-prefix input" \
       "$(yq -r "${step} | .with.\"container-prefix\"" "$wf")" \
-      '${{ inputs.container-prefix }}' || return 0
+      '${{ steps.container-prefix.outputs.prefix }}' || return 0
     expect "$name" "build input" "$(yq -r "${step} | .with.build" "$wf")" \
       '${{ steps.resolve.outputs.build }}' || return 0
     expect "$name" "test input" "$(yq -r "${step} | .with.test" "$wf")" \
@@ -118,6 +126,7 @@ wiring_case() {
   mapfile -t names < <(yq -r ".jobs.\"${mjob}\".steps[] | (.id // .name)" "$wf")
   for idx in "${!names[@]}"; do
     case "${names[$idx]}" in
+      container-prefix) at_prefix="$idx" ;;
       resolve) at_resolve="$idx" ;;
       images) at_images="$idx" ;;
     esac
@@ -125,12 +134,12 @@ wiring_case() {
       at_after="$idx"
     fi
   done
-  if [ -z "$at_resolve" ] || [ -z "$at_after" ] || [ -z "$at_images" ]; then
-    fail_case "$name" "the ${mjob} job lacks the resolve, '${after}' or images step: ${names[*]}"
+  if [ -z "$at_prefix" ] || [ -z "$at_resolve" ] || [ -z "$at_after" ] || [ -z "$at_images" ]; then
+    fail_case "$name" "the ${mjob} job lacks the container-prefix, resolve, '${after}' or images step: ${names[*]}"
     return 0
   fi
-  if [ "$at_resolve" -gt "$at_after" ] || ! [ "$at_after" -lt "$at_images" ]; then
-    fail_case "$name" "the images step must follow the resolve step and '${after}': ${names[*]}"
+  if [ "$at_prefix" -gt "$at_resolve" ] || [ "$at_resolve" -gt "$at_after" ] || ! [ "$at_after" -lt "$at_images" ]; then
+    fail_case "$name" "the images step must follow the container-prefix, resolve and '${after}' steps: ${names[*]}"
     return 0
   fi
   pass_case "$name"
