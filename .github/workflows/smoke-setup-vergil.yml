@@ -50,17 +50,19 @@ name: Smoke - setup/vergil outputs
 #         skipped or BUILD on and the job succeeded (epic
 #         vergil-project/.github#1174);
 #       - ci/evidence security-tools.test.sh: ci-security's evidence job
-#         names every scanner whose SARIF partial it bundles in the
-#         security gate's tools, codeql only when its job passed, and two
-#         broken copies of the workflow fail the check (issue #1215);
+#         passes the security gate a fixed tools list naming exactly trivy
+#         and semgrep, the two scanners whose SARIF partials it bundles,
+#         with no job-result conditional, and broken copies of the workflow
+#         fail the check (issue #1215, epic vergil-project/.github#2029);
 #       - ci/evidence emit-attempt.test.sh: ci/evidence/emit uploads each
 #         gate's evidence as ci-evidence-<gate> and as a per-attempt copy
 #         that a re-run does not replace, and neither name matches a
 #         partial pattern an evidence job downloads (issue #1444);
-#       - ci/evidence security-gate.test.sh: ci-security's codeql job runs
-#         whenever run-security and run-codeql are true, and its evidence
-#         gate accepts a skipped codeql job only when run-codeql is false
-#         (epic vergil-project/.github#1476);
+#       - ci/evidence security-gate.test.sh: ci-security's evidence gate
+#         needs exactly trivy and semgrep, passes only when both succeeded,
+#         reads no run-codeql input, and a codeql job left in the workflow
+#         or a gate that accepts a skipped scanner fails the check (epic
+#         vergil-project/.github#1476, epic vergil-project/.github#2029);
 #       - ci/evidence/reports reports.sh: each language's test, audit, lint
 #         and typecheck report files (Rust's cargo-deny.json, not Python's
 #         names), staged version-suffixed; a passing gate with a missing or
@@ -129,8 +131,6 @@ name: Smoke - setup/vergil outputs
 #         the marker leaves out, a missing or mismatched tool, a missing nfpm
 #         when nFPM is needed, and an empty or malformed marker (epic
 #         vergil-project/.github#607);
-#       - ci/security/codeql resolve-language.sh: the primary-language to
-#         CodeQL-language mapping, failing closed on a missing language;
 #       - shared/security/trivy scan.sh: the scan's retry and its passed,
 #         findings and error outcomes against a stub docker (issue #1079);
 #       - shared/setup/build-command install.sh: the fail-closed, no-retry
@@ -239,9 +239,6 @@ jobs:
       - name: Run package setup check-toolchain.sh harness
         shell: bash
         run: bash actions/package/setup/tests/check-toolchain.test.sh
-      - name: Run ci/security/codeql resolve-language.sh harness
-        shell: bash
-        run: bash actions/ci/security/codeql/tests/resolve-language.test.sh
       - name: Run shared/security/trivy scan.sh harness
         shell: bash
         run: bash actions/shared/security/trivy/tests/scan.test.sh

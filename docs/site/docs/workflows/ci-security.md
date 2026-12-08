@@ -1,20 +1,22 @@
 # ci-security
 
-Security scanning workflow: CodeQL, Trivy and Semgrep, plus an evidence job
-that bundles their SARIF results for the release harvester.
+Security scanning workflow: Trivy and Semgrep, plus an evidence job that
+bundles their SARIF results for the release harvester. CodeQL is no longer
+run.
 
 ## Inputs
 
 | Input | Type | Required | Default | Description |
 | ------- | ------ | ---------- | --------- | ------------- |
 | `language` | string | yes | — | Language for the security scanners (e.g., `python`, `go`, `rust`) |
-| `run-security` | boolean | no | `true` | Run the scanner jobs (CodeQL, Trivy, Semgrep) |
-| `run-codeql` | boolean | no | `true` | Run CodeQL analysis (disable for languages CodeQL does not support, such as `shell`) |
+| `run-security` | boolean | no | `true` | Run the scanner jobs (Trivy, Semgrep) |
+| `run-codeql` | boolean | no | `true` | **Deprecated** — has no effect and will be removed. CodeQL is no longer run (its licence does not allow it on the Forgejo forge). Still accepted so consumers that pass it do not error |
 | `container-prefix` | string | no | `prod` | Image name prefix (`prod` or `dev`) for the `semgrep` job's `<prefix>-base:latest` container |
 | `run-standards` | boolean | no | `false` | **Deprecated** — no longer has any effect. The standards job it controlled was removed; the input is still accepted so consumers that pass it do not error |
 | `container-suffix` | string | no | — | **Deprecated** — fed the removed standards job and no longer has any effect. Still accepted so consumers that pass it do not error |
 
-New callers should not pass `run-standards` or `container-suffix`.
+New callers should not pass `run-codeql`, `run-standards` or
+`container-suffix`.
 
 ## Required permissions
 
@@ -44,21 +46,20 @@ GitHub names each check `<caller job> / <job>`. With the caller job keyed
 
 | Job | Check name | Condition |
 | ----- | ------------ | ----------- |
-| `codeql` | `security / codeql` | `run-security` and `run-codeql` are both true |
 | `trivy` | `security / trivy` | `run-security` is true |
 | `semgrep` | `security / semgrep` | `run-security` is true |
-| `evidence` | `security / evidence` | `trivy` and `semgrep` succeeded, and `codeql` succeeded (`run-codeql` true) or was skipped (`run-codeql` false) |
+| `evidence` | `security / evidence` | `trivy` and `semgrep` both succeeded |
 
 The `evidence` job downloads each scanner's SARIF partial and emits the
 consolidated `ci-evidence-security` artifact. Its `evidence.json` names the
-scanners whose SARIF it holds in `tools`: `trivy` and `semgrep` always, and
-`codeql` when the `codeql` job ran and passed. If any scanner fails, it does
-not run, so no security evidence is emitted. It is not a required check; see
+scanners whose SARIF it holds in `tools`: `trivy` and `semgrep`. If any
+scanner fails or is skipped, the job does not run, so no security evidence is
+emitted. It is not a required check; see
 [Required Checks](../ci-gates/required-checks.md) for which of these checks
 branch protection requires.
 
 Each scanner also uploads its SARIF to code scanning, and GitHub adds its
-own SARIF analysis checks (`CodeQL`, `Trivy`, `Semgrep OSS`); see
+own SARIF analysis checks (`Trivy`, `Semgrep OSS`); see
 [Security Scanning](../ci-gates/security-scanning.md).
 
 ## Usage
@@ -74,29 +75,13 @@ jobs:
       language: python
 ```
 
-To skip CodeQL for languages it does not support:
-
-```yaml
-jobs:
-  security:
-    uses: vergil-project/vergil-actions/.github/workflows/ci-security.yml@v2.1
-    permissions:
-      contents: read
-      security-events: write
-    with:
-      language: shell
-      run-codeql: false
-```
-
 ## Implementation notes
 
 - The `semgrep` job runs inside the
   `ghcr.io/vergil-project/<container-prefix>-base:latest` container
   (`prod-base` by default). Semgrep never executes the target code, so it
   needs no language runtime.
-- The `codeql` and `trivy` jobs run directly on `ubuntu-24.04`, with no
-  container. CodeQL autobuild for compiled languages needs the language
-  toolchains that the runner provides.
+- The `trivy` job runs directly on `ubuntu-24.04`, with no container.
 - Each scanner job uploads its **unfiltered** SARIF as an evidence partial,
   beside the copy sent to code scanning. For Trivy and Semgrep, the copy sent
   to code scanning omits accepted-suppressed results (via `vrg-sarif-filter`); the

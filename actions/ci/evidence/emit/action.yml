@@ -28,7 +28,7 @@ inputs:
   tools:
     description: >-
       JSON array of tool descriptors for the evidence.json "tools" field
-      (e.g. '[{"name":"codeql","version":"2.17.0"}]'). Defaults to an empty
+      (e.g. '[{"name":"trivy"}]'). Defaults to an empty
       array; enrich as gates learn to report their tool versions.
     required: false
     default: "[]"

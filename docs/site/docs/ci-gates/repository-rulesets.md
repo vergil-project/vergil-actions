@@ -108,15 +108,13 @@ security / semgrep
 docs / docs
 Trivy
 Semgrep OSS
-security / codeql
-CodeQL
 audit / evidence
 test / evidence
 version / version-bump
 ```
 
-`Trivy`, `Semgrep OSS` and `CodeQL` are GitHub code scanning checks, required
-because GHAS is available on a public repository. A repository with a
+`Trivy` and `Semgrep OSS` are GitHub code scanning checks, required because
+GHAS is available on a public repository. A repository with a
 `[package]` section also requires `package / evidence`.
 
 !!! note "Version-agnostic evidence gates"
@@ -137,8 +135,8 @@ because GHAS is available on a public repository. A repository with a
 #### Example: vergil-actions
 
 This repository declares no primary language in `vergil.toml` (its `ci.yml`
-passes `language: shell` to the workflows), so it gets no CodeQL checks and no
-audit or test evidence gates. It requires only the always-required checks
+passes `language: shell` to the workflows), so it gets no audit or test
+evidence gates. It requires only the always-required checks
 (including `quality / evidence`), the docs gate, the Trivy and Semgrep code
 scanning checks, and the version gate:
 

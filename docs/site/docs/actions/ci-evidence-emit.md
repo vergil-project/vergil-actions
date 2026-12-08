@@ -48,7 +48,7 @@ BUILD on every build report, is there.
 | ----- | -------- | ------- | ----------- |
 | `gate` | Yes | — | Evidence gate name: `security`, `test`, `audit`, `quality` or `package`. Sets the artifact names (`ci-evidence-<gate>` and `ci-evidence-<gate>-attempt-<n>`) and the `gate` field of `evidence.json`. |
 | `files` | No | `""` | Newline- or space-separated report file paths or globs to include (e.g. SARIF, coverage XML, JUnit XML). An entry that matches no file is skipped, not an error. |
-| `tools` | No | `[]` | JSON array for the `tools` field, e.g. `[{"name":"codeql","version":"2.17.0"}]`. |
+| `tools` | No | `[]` | JSON array for the `tools` field, e.g. `[{"name":"trivy"}]`. |
 | `metrics` | No | `{}` | JSON object for the `metrics` field, e.g. coverage percent or finding counts. |
 
 The action has no outputs.

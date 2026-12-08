@@ -108,7 +108,7 @@ jobs:
 - **GitHub Advanced Security (GHAS)** — Must be enabled for SARIF upload.
   It is available by default on public repositories.
 - **Code scanning alerts** — Results appear in the repository's **Security >
-  Code scanning alerts** tab alongside CodeQL results.
+  Code scanning alerts** tab alongside the Trivy results.
 
 ## Future rulesets
 
