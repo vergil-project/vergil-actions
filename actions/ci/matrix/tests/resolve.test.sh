@@ -195,6 +195,13 @@ case_empty_input() {
   pass_case "$name"
 }
 
+case_empty_prefix() {
+  local name="empty-container-prefix"
+  run_resolve python '["3.14"]' 3.14 '{"3.14":"3.14"}' '{"3.14":"python"}' '' python
+  assert_error "$name" "container-prefix is empty" || return 0
+  pass_case "$name"
+}
+
 case_empty_versions() {
   local name="empty-versions"
   run_resolve python '[]' 3.14 '{}' '{}' prod python
@@ -213,6 +220,7 @@ case_missing_tag
 case_missing_suffix
 case_primary_not_resolved
 case_empty_input
+case_empty_prefix
 case_empty_versions
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"

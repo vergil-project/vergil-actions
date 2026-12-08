@@ -35,6 +35,10 @@ name: Smoke - setup/vergil outputs
 #         -> prod-cpp-clang:20, Python unchanged, no language -> prod-base), no
 #         workflow job builds its image from inputs.container-suffix or
 #         inputs.language, and a mismatched caller suffix fails (issue #1028);
+#       - shared/setup/container-prefix resolve.sh: the caller's explicit
+#         container-prefix wins without running vrg-container-prefix, the
+#         command's prod or dev answer is the prefix, and a failing, empty,
+#         or invalid answer or override fails loudly (issue #1540);
 #       - container-prefix.test.sh: every reusable workflow that runs a job
 #         in a vergil image takes its prefix from its own container-prefix
 #         input (a `<prefix>-` container line, or a matrix image from
@@ -188,6 +192,9 @@ jobs:
       - name: Run container-prefix harness
         shell: bash
         run: bash actions/shared/setup/primary-suffix/tests/container-prefix.test.sh
+      - name: Run shared/setup/container-prefix resolve.sh harness
+        shell: bash
+        run: bash actions/shared/setup/container-prefix/tests/resolve.test.sh
       - name: Run ci/evidence gate harness
         shell: bash
         run: bash actions/ci/evidence/tests/gate.test.sh
@@ -335,6 +342,7 @@ jobs:
           primary-version: ${{ steps.setup.outputs.primary-version }}
           container-tags: ${{ steps.setup.outputs.container-tags }}
           container-suffixes: ${{ steps.setup.outputs.container-suffixes }}
+          container-prefix: prod
           container-suffix: python
 
       - name: Assert the matrix

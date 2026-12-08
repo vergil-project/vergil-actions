@@ -26,7 +26,9 @@
 #     adds its own conditions: release-push-skip.test.sh and
 #     docs-refresh-reports-once.test.sh check them);
 #   * its `needs` names every GitHub job of the name, in order, and, in a
-#     workflow reporting one name, every job of the workflow but itself;
+#     workflow reporting one name, every job of the workflow but itself (and
+#     but container-prefix, the job that resolves the image prefix, which is
+#     not reported);
 #   * its `results` input is `${{ needs.<job>.result }}` of each of them,
 #     comma-joined, in the same order, unless the entry's optional fifth
 #     field gives the exact expression it must be instead (the cases are
@@ -126,11 +128,14 @@ job_violations() {
     printf '%s: the if: is not always(): %s\n' "$job" "$cond"
   fi
   needs="$(yq -r "${sel}.needs // \"\" | [.] | flatten | join(\",\")" "$wf")"
-  if [ "$needs" != "$want_needs" ]; then
+  # container-prefix resolves the job's image prefix; it is not a reported job,
+  # so it is left out of the reported needs and the results below.
+  named="$(yq -r "${sel}.needs // \"\" | [.] | flatten | map(select(. != \"container-prefix\")) | join(\",\")" "$wf")"
+  if [ "$named" != "$want_needs" ]; then
     printf '%s: needs is not %s: %s\n' "$job" "$want_needs" "${needs:-<unset>}"
   fi
   if [ "$(basename "$wf")" != "ops-github-config.yml" ]; then
-    others="$(yq -r "(.jobs // {}) | keys | map(select(. != \"${job}\")) | sort | join(\",\")" "$wf")"
+    others="$(yq -r "(.jobs // {}) | keys | map(select(. != \"${job}\" and . != \"container-prefix\")) | sort | join(\",\")" "$wf")"
     if [ "$others" != "$(tr ',' '\n' <<<"$want_needs" | sort | paste -sd, -)" ]; then
       printf '%s: needs does not name every other job of the workflow (%s): %s\n' \
         "$job" "$others" "${needs:-<unset>}"
@@ -226,7 +231,8 @@ epic_rollup_violations() {
   if [ "$(yq -r "(.jobs // {}) | has(\"resolve-epic\")" "$wf")" != "true" ]; then
     printf 'no resolve-epic job\n'
   fi
-  needs="$(yq -r "${sel}.needs // \"\" | [.] | flatten | join(\",\")" "$wf")"
+  # container-prefix resolves the image prefix; it is not the rollup's gate.
+  needs="$(yq -r "${sel}.needs // \"\" | [.] | flatten | map(select(. != \"container-prefix\")) | join(\",\")" "$wf")"
   if [ "$needs" != "resolve-epic" ]; then
     printf 'epic-rollup: needs is not resolve-epic: %s\n' "${needs:-<unset>}"
   fi

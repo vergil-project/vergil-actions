@@ -20,7 +20,7 @@ close this workflow misses.
 
 | Input | Type | Required | Default | Description |
 | ------- | ------ | ---------- | --------- | ------------- |
-| `container-prefix` | string | no | `prod` | Container image name prefix (`prod` or `dev`) |
+| `container-prefix` | string | no | `""` | Container image name prefix (`prod` or `dev`). Empty resolves it with `vrg-container-prefix` (the repo's `[container].prefix`, `prod` when unset); see [Container image prefix](index.md#container-image-prefix). |
 | `epic-repo` | string | no | `.github` | Repository in the caller's org that holds the epics. The App token is scoped to it so the rollup can close the parent epic there |
 
 ## Secrets

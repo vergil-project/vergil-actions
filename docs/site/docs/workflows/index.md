@@ -142,10 +142,11 @@ All reusable workflows run inside container images from the
 ghcr.io/vergil-project/<prefix>-<suffix>:<tag>
 ```
 
-The **prefix** defaults to `prod` and selects which image variant to use.
+The **prefix** is `prod` or `dev` and selects which image variant to use.
 Every reusable workflow that runs a job in one of these images accepts a
-`container-prefix` input that overrides this default for every image it
-uses, including the package toolchain images of `ci-package` and
+`container-prefix` input, whose default is empty. An empty input is resolved
+the same way in every workflow, and an explicit value overrides it for every
+image that workflow uses, including the package toolchain images of `ci-package` and
 `cd-release` (`<prefix>-pkg-*`). Each workflow file reads only its own
 input, so a caller can switch its CI and its release separately.
 (`publish-index` takes the input for its `build-index` job; its `deploy` and
@@ -153,6 +154,25 @@ input, so a caller can switch its CI and its release separately.
 Docker images are part of the development and deployment environment only —
 there is no runtime dependency on them from the artifacts these workflows
 produce.
+
+### Resolution order
+
+A workflow resolves its prefix in this order:
+
+1. The caller's explicit `container-prefix` (`prod` or `dev`), when set. It
+   is used as it is, with no lookup. Any other value fails the workflow.
+2. Otherwise, `vrg-container-prefix`, which prints the repo's
+   `[container].prefix` from its `vergil.toml`, or `prod` when the repo sets
+   none. The workflow runs it through the shared
+   `actions/shared/setup/container-prefix` action.
+3. If `vrg-container-prefix` fails, or prints anything other than `prod` or
+   `dev`, the workflow fails and names the command. It never falls back to
+   `prod` silently.
+
+In the reusable workflows that run jobs in these images, a host job performs
+this resolution and publishes the result as an output, and the image
+references read that output. The five `ops-*` workflows run that job in the
+`automation` environment, as every `ops-*` workflow does.
 
 ### Overriding the prefix
 

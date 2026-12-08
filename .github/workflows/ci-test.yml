@@ -18,9 +18,10 @@ on:
       container-prefix:
         type: string
         required: false
-        default: prod
+        default: ""
         description: >-
-          Container image name prefix (prod or dev). Defaults to "prod".
+          Container image name prefix (prod or dev). Empty resolves it with
+          vrg-container-prefix (the repo's [container].prefix, prod when unset).
 
 jobs:
   # Resolve the per-version job matrix (version label + container image) from
@@ -32,6 +33,7 @@ jobs:
     outputs:
       all: ${{ steps.resolve.outputs.all }}
       once: ${{ steps.resolve.outputs.once }}
+      container-prefix: ${{ steps.container-prefix.outputs.prefix }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -45,6 +47,14 @@ jobs:
         id: setup
         uses: ./actions/shared/setup/vergil
 
+      # The image prefix: the caller's container-prefix, or the repo's
+      # [container].prefix (prod when unset) from vrg-container-prefix.
+      - name: Resolve the container image prefix
+        id: container-prefix
+        uses: ./actions/shared/setup/container-prefix
+        with:
+          container-prefix: ${{ inputs.container-prefix }}
+
       - name: Resolve CI matrix
         id: resolve
         uses: ./actions/ci/matrix
@@ -54,7 +64,7 @@ jobs:
           primary-version: ${{ steps.setup.outputs.primary-version }}
           container-tags: ${{ steps.setup.outputs.container-tags }}
           container-suffixes: ${{ steps.setup.outputs.container-suffixes }}
-          container-prefix: ${{ inputs.container-prefix }}
+          container-prefix: ${{ steps.container-prefix.outputs.prefix }}
           container-suffix: ${{ inputs.container-suffix }}
 
   unit:

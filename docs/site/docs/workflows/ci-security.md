@@ -11,7 +11,7 @@ run.
 | `language` | string | yes | — | Language for the security scanners (e.g., `python`, `go`, `rust`) |
 | `run-security` | boolean | no | `true` | Run the scanner jobs (Trivy, Semgrep) |
 | `run-codeql` | boolean | no | `true` | **Deprecated** — has no effect and will be removed. CodeQL is no longer run (its licence does not allow it on the Forgejo forge). Still accepted so consumers that pass it do not error |
-| `container-prefix` | string | no | `prod` | Image name prefix (`prod` or `dev`) for the `semgrep` job's `<prefix>-base:latest` container |
+| `container-prefix` | string | no | `""` | Image name prefix (`prod` or `dev`) for the `semgrep` job's `<prefix>-base:latest` container. Empty resolves it with `vrg-container-prefix` (the repo's `[container].prefix`, `prod` when unset); see [Container image prefix](index.md#container-image-prefix). |
 | `run-standards` | boolean | no | `false` | **Deprecated** — no longer has any effect. The standards job it controlled was removed; the input is still accepted so consumers that pass it do not error |
 | `container-suffix` | string | no | — | **Deprecated** — fed the removed standards job and no longer has any effect. Still accepted so consumers that pass it do not error |
 
@@ -79,7 +79,9 @@ jobs:
 
 - The `semgrep` job runs inside the
   `ghcr.io/vergil-project/<container-prefix>-base:latest` container
-  (`prod-base` by default). Semgrep never executes the target code, so it
+  (`prod-base` unless the repo's `[container].prefix` or an explicit
+  `container-prefix` says otherwise; see
+  [Container image prefix](index.md#container-image-prefix)). Semgrep never executes the target code, so it
   needs no language runtime.
 - The `trivy` job runs directly on `ubuntu-24.04`, with no container.
 - Each scanner job uploads its **unfiltered** SARIF as an evidence partial,

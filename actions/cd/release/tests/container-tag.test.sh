@@ -127,7 +127,7 @@ case_release_uses_setup() {
   esac
   image="$(q '.jobs.release.container')"
   expect "$name" "release container" "$image" \
-    "ghcr.io/vergil-project/\${{ inputs.container-prefix || 'prod' }}-\${{ needs.setup.outputs.primary-container-suffix }}:\${{ needs.setup.outputs.primary-container-tag }}" ||
+    "ghcr.io/vergil-project/\${{ needs.package-matrix.outputs.container-prefix }}-\${{ needs.setup.outputs.primary-container-suffix }}:\${{ needs.setup.outputs.primary-container-tag }}" ||
     return 0
   validate="$(q '.jobs.release.steps[] | select(.uses == "./actions/cd/release/validate-inputs") | .with."container-tag"')"
   # shellcheck disable=SC2016 # a literal GitHub Actions expression the workflow must contain
@@ -236,11 +236,12 @@ run_suffix() {
 }
 
 # render_release_image <suffix> — fill in the release job's container
-# expression with the default prefix, <suffix> and derive's tag.
+# expression with prod (the prefix a repo without [container].prefix resolves
+# to), <suffix> and derive's tag.
 render_release_image() {
   local image
   image="$(q '.jobs.release.container')"
-  image="${image//"\${{ inputs.container-prefix || 'prod' }}"/prod}"
+  image="$(sed -E 's/\$\{\{ needs\.[A-Za-z0-9_-]+\.outputs\.container-prefix \}\}/prod/' <<<"$image")"
   image="${image//"\${{ needs.setup.outputs.primary-container-suffix }}"/$1}"
   image="${image//"\${{ needs.setup.outputs.primary-container-tag }}"/$(out primary-container-tag)}"
   printf '%s' "$image"

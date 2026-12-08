@@ -5,7 +5,8 @@
 --out _site`, which verifies, retains, indexes and signs the product releases.
 Its `deploy` job then publishes the site with the Actions-based Pages deploy.
 Last, it checks that Pages serves the index this run built (below).
-The workflow takes one input, `container-prefix` (default `prod`, or `dev`),
+The workflow takes one input, `container-prefix` (`prod` or `dev`; empty by
+default, which resolves to the repo's `[container].prefix` through `vrg-container-prefix`),
 which picks the image for its `build-index` job. That job runs in
 `<prefix>-base`, which carries its tools, so the job installs nothing. The
 `deploy` and `report` jobs stay on the bare `ubuntu-24.04` runner. Runs are

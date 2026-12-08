@@ -38,15 +38,40 @@ on:
       container-prefix:
         type: string
         required: false
-        default: prod
+        default: ""
         description: >-
-          Container image name prefix (prod or dev). Defaults to "prod".
+          Container image name prefix (prod or dev). Empty resolves it with
+          vrg-container-prefix (the repo's [container].prefix, prod when unset).
 
 permissions:
   contents: read
   security-events: write
 
 jobs:
+  # The image prefix for semgrep's container: the caller's container-prefix,
+  # or the repo's [container].prefix (prod when unset) from vrg-container-prefix.
+  # A job of its own, so that semgrep keeps running when trivy fails.
+  container-prefix:
+    name: container-prefix
+    if: ${{ inputs.run-security }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      container-prefix: ${{ steps.container-prefix.outputs.prefix }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Install vergil-tooling
+        uses: ./actions/shared/setup/vergil
+
+      - name: Resolve the container image prefix
+        id: container-prefix
+        uses: ./actions/shared/setup/container-prefix
+        with:
+          container-prefix: ${{ inputs.container-prefix }}
+
   trivy:
     name: trivy
     if: ${{ inputs.run-security }}
@@ -83,18 +108,20 @@ jobs:
 
   semgrep:
     name: semgrep
+    needs: container-prefix
     if: ${{ inputs.run-security }}
     runs-on: ubuntu-24.04
     # Single-container job, language-agnostic. Semgrep is a static analyzer that
     # never executes the target code, so it needs no pinned language runtime and
-    # runs in the shared prod-base image. That image is published ONLY with the
+    # runs in the shared base image (`<prefix>-base`, prod unless the repo sets
+    # [container].prefix). That image is published ONLY with the
     # `:latest` tag (no per-version tags — see vergil-containers docker/build.sh
     # and cd-docker-publish.yml), so the epic #338 `primary-version` (e.g.
     # "3.14") deliberately does NOT feed this tag: a `prod-base:3.14` does not
     # exist. The `container-suffix` input is already a deprecated no-op here, so
     # this job is already vergil.toml-independent — no change was needed for the
     # "inputs optional" goal (epic vergil-project/.github#338, Task 7).
-    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+    container: ghcr.io/vergil-project/${{ needs.container-prefix.outputs.container-prefix }}-base:latest
     permissions:
       contents: read
       security-events: write
