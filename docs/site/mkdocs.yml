@@ -11,8 +11,8 @@ docs_dir: docs
 
 theme:
   name: material
+  custom_dir: overrides
   features:
-    - navigation.tabs
     - navigation.sections
     - navigation.indexes
     - navigation.top
@@ -49,7 +49,11 @@ markdown_extensions:
   - pymdownx.details
   - pymdownx.highlight:
       anchor_linenums: true
-  - pymdownx.superfences
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.tabbed:
       alternate_style: true
   - tables
@@ -67,7 +71,6 @@ nav:
   - Action Reference:
       - Overview: actions/index.md
       - CI:
-          - ci/security/codeql: actions/ci-security-codeql.md
           - ci/security/semgrep: actions/ci-security-semgrep.md
           - ci/version-bump/version-divergence: actions/ci-version-bump-version-divergence.md
           - ci/matrix: actions/ci-matrix.md
@@ -113,6 +116,7 @@ nav:
       - cd-release: workflows/cd-release.md
       - cd-release packages: workflows/cd-release-packages.md
       - publish-index: workflows/publish-index.md
+      - cd-docs: workflows/cd-docs.md
       - cd-docs-refresh: workflows/cd-docs-refresh.md
       - ops-github-config: workflows/ops-github-config.md
       - ops-agent-audit: workflows/ops-agent-audit.md

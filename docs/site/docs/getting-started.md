@@ -25,14 +25,14 @@ permissions:
   contents: read
 
 jobs:
-  codeql:
+  semgrep:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       security-events: write
     steps:
       - uses: actions/checkout@v6
-      - uses: vergil-project/vergil-actions/actions/ci/security/codeql@v2.1
+      - uses: vergil-project/vergil-actions/actions/ci/security/semgrep@v2.1
         with:
           language: python
 ```
@@ -200,7 +200,7 @@ Each action documents its required workflow permissions. Common patterns:
 | ------------ | ---------------------- |
 | `contents: read` | All actions (repository checkout) |
 | `contents: write` | cd/docs/deploy, cd/release/tag-and-release |
-| `security-events: write` | security/codeql, security/semgrep, security/trivy |
+| `security-events: write` | security/semgrep, security/trivy |
 
 ## Self-referencing CI
 

@@ -20,13 +20,12 @@ check `<caller job> / <job>`.
 | `security / semgrep` | `ci-security.yml` | Always |
 | `docs / docs` | `ci-docs.yml` | The repo publishes docs (`[publish].docs`) |
 | `Trivy`, `Semgrep OSS` | GitHub code scanning (SARIF upload) | Always |
-| `security / codeql`, `CodeQL` | `ci-security.yml`, GitHub code scanning | The primary language is supported by CodeQL |
 | `audit / evidence` | `ci-audit.yml` | The language has a dependency-audit check |
 | `test / evidence` | `ci-test.yml` | The language has a unit-test check |
 | `package / evidence` | `ci-package.yml` | `vergil.toml` has a `[package]` section |
 | `version / version-bump` | `ci-version-bump.yml` | The repo has a release model (not `none`) |
 
-`Trivy`, `Semgrep OSS` and `CodeQL` are the SARIF analysis checks that GitHub
+`Trivy` and `Semgrep OSS` are the SARIF analysis checks that GitHub
 creates when scanner results are uploaded to code scanning; see
 [Security Scanning](security-scanning.md). Every repository is public, so GHAS
 is always available and these checks always report.
@@ -92,7 +91,7 @@ checks](#evidence-gates-are-the-required-checks) above).
 | Workflow | Check names produced | Required check |
 | ---------- | ---------------------- | ---------------- |
 | `ci-docs.yml` | `docs / docs` | `docs / docs` (repos that publish docs) |
-| `ci-security.yml` | `security / codeql`, `security / trivy`, `security / semgrep`, `security / evidence` | `security / trivy`, `security / semgrep`; `security / codeql` with a CodeQL-supported language |
+| `ci-security.yml` | `security / trivy`, `security / semgrep`, `security / evidence` | `security / trivy`, `security / semgrep` |
 | `ci-quality.yml` | `quality / matrix`, `quality / setup`, `quality / common`, `quality / custom`, `quality / lint / <version>`, `quality / typecheck / <version>` legs + `quality / evidence` aggregate | `quality / evidence` |
 | `ci-audit.yml` | `audit / matrix`, `audit / dependencies / <version>` legs + `audit / evidence` aggregate | `audit / evidence` |
 | `ci-test.yml` | `test / matrix`, `test / unit / <version>` legs + `test / evidence` aggregate | `test / evidence` |
@@ -107,8 +106,8 @@ input):
 
 | Flag | Controls | Default |
 | ---- | -------- | ------- |
-| `run-security` | `security / codeql`, `security / trivy`, `security / semgrep` jobs | `true` |
-| `run-codeql` | `security / codeql` job (requires `run-security` to also be true) | `true` |
+| `run-security` | `security / trivy`, `security / semgrep` jobs | `true` |
+| `run-codeql` | Deprecated; has no effect (CodeQL is no longer run) | `true` |
 
 ```yaml
 security:

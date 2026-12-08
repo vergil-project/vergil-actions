@@ -29,7 +29,6 @@ jobs:
       security-events: write
     with:
       language: shell
-      run-codeql: false
       container-suffix: base
 
   version:

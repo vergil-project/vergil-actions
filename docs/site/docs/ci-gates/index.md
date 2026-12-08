@@ -18,7 +18,7 @@ grouped by workflow:
 | Caller job | Workflow | Purpose | Example checks |
 | ------------ | ---------- | --------- | ---------------- |
 | `quality` | `ci-quality.yml` | Common linting, custom validation, language lint and typecheck | `quality / evidence` |
-| `security` | `ci-security.yml` | SAST and vulnerability scanning | `security / codeql`, `security / trivy`, `security / semgrep` |
+| `security` | `ci-security.yml` | SAST and vulnerability scanning | `security / trivy`, `security / semgrep` |
 | `audit` | `ci-audit.yml` | Dependency audit | `audit / evidence` |
 | `test` | `ci-test.yml` | Unit tests | `test / evidence` |
 | `docs` | `ci-docs.yml` | Strict docs build | `docs / docs` |
@@ -44,5 +44,5 @@ grouped by workflow:
   the check names each reusable workflow produces
 - [Repository Rulesets](repository-rulesets.md) — Branch protection, CI gates,
   and tag protection ruleset configuration
-- [Security Scanning](security-scanning.md) — CodeQL, Semgrep, and Trivy
+- [Security Scanning](security-scanning.md) — Semgrep and Trivy
   configuration details

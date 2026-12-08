@@ -23,7 +23,7 @@ across all managed repositories.
 |---|---|
 | `ci-docs.yml` | Build-only MkDocs strict verification (no deploy), then the docs navigation check (`vrg-docs-nav-check --site-dir`) on the built site; a finding fails only where the org enforces the check, and an internal error (exit 2) always fails |
 | `ci-quality.yml` | Common linting, custom validation, language-specific lint and typecheck |
-| `ci-security.yml` | Security scanning (CodeQL, Trivy, Semgrep) |
+| `ci-security.yml` | Security scanning (Trivy, Semgrep) |
 | `ci-test.yml` | Unit and integration tests |
 | `ci-audit.yml` | Dependency audit |
 | `ci-version-bump.yml` | Version divergence gate |
@@ -193,8 +193,7 @@ Single-container jobs take their image differently:
 - `ci-security`'s Semgrep job and `ci-docs` run on `prod-base:latest`, which
   has no per-version tags. Docs jobs set `UV_PYTHON_PREFERENCE=only-system`,
   so uv uses the image's interpreter.
-- `ci-security`'s CodeQL and Trivy jobs run on the bare runner, with no
-  container.
+- `ci-security`'s Trivy job runs on the bare runner, with no container.
 
 ## Examples
 

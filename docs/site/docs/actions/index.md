@@ -8,8 +8,6 @@ definition and optional supporting scripts.
 
 ### CI
 
-- **[ci/security/codeql](ci-security-codeql.md)** — Runs GitHub CodeQL static
-  analysis for a single language.
 - **[ci/security/semgrep](ci-security-semgrep.md)** — Runs Semgrep SAST scanning
   with language-specific and cross-cutting security rulesets.
 - **[ci/version-bump/version-divergence](ci-version-bump-version-divergence.md)**

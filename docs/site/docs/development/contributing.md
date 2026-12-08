@@ -7,7 +7,7 @@
 
     | Phase | Use for | Example |
     | ----- | ------- | ------- |
-    | `ci` | Pre-merge checks, consumed by the `ci-*` workflows | `ci/security/codeql` |
+    | `ci` | Pre-merge checks, consumed by the `ci-*` workflows | `ci/security/semgrep` |
     | `cd` | Post-merge release and deploy, consumed by the `cd-*` workflows | `cd/release/tag-and-release` |
     | `ops` | Scheduled repository maintenance, consumed by the `ops-*` workflows | `ops/github-config/branch-sweep` |
     | `package` | `.deb`/`.rpm` package builds, consumed by `ci-package` and `cd-release` | `package/setup` |

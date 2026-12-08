@@ -28,7 +28,7 @@ actions/                          Composite GitHub Actions
   ci/evidence/reports/            Per-language test/audit report contract
                                   and staging
   ci/matrix/                      Per-version job matrix from vrg-ci-resolve
-  ci/security/                    CodeQL and Semgrep scanning
+  ci/security/                    Semgrep scanning
   ci/toolchain/                   Pin (pin-python), install (install-python)
                                   and assert the leg toolchain
   ci/version-bump/                Pre-merge version divergence gate

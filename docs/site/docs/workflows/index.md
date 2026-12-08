@@ -18,7 +18,7 @@ rulesets.
 | Workflow | File | Purpose |
 | ---------- | ------ | --------- |
 | [CI Docs](ci-docs.md) | `ci-docs.yml` | Build-only MkDocs strict verification (no deploy) |
-| [CI Security](ci-security.md) | `ci-security.yml` | Security scanning (CodeQL, Trivy, Semgrep) |
+| [CI Security](ci-security.md) | `ci-security.yml` | Security scanning (Trivy, Semgrep) |
 | [CI Quality](ci-quality.md) | `ci-quality.yml` | Common linting, custom validation, language-specific lint and typecheck |
 | [CI Audit](ci-audit.md) | `ci-audit.yml` | Dependency audit |
 | [CI Test](ci-test.md) | `ci-test.yml` | Unit tests |
@@ -30,7 +30,7 @@ rulesets.
 | Workflow | File | Purpose |
 | ---------- | ------ | --------- |
 | [CD Release](cd-release.md) | `cd-release.yml` | Full release pipeline (tag, build, publish, version bump); repos with `[package]` also build, sign and attach `.deb`/`.rpm` packages ([binary packages](cd-release-packages.md)) |
-| CD Docs | `cd-docs.yml` | MkDocs documentation deployment |
+| [CD Docs](cd-docs.md) | `cd-docs.yml` | MkDocs documentation deployment |
 | [Publish package index](publish-index.md) | `publish-index.yml` | Signed apt/dnf package-repository site, deployed to Pages |
 | [CD Docs Refresh](cd-docs-refresh.md) | `cd-docs-refresh.yml` | Regenerate the roadmap and activity pages and redeploy the docs site, on a schedule |
 
