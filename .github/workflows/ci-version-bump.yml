@@ -26,9 +26,10 @@ on:
       container-prefix:
         type: string
         required: false
-        default: prod
+        default: ""
         description: >-
-          Container image name prefix (prod or dev). Defaults to "prod".
+          Container image name prefix (prod or dev). Empty resolves it with
+          vrg-container-prefix (the repo's [container].prefix, prod when unset).
 
 jobs:
   # Resolve `primary-container-tag` with vrg-ci-resolve (via the shared setup
@@ -52,6 +53,7 @@ jobs:
     outputs:
       primary-container-tag: ${{ steps.derive.outputs.primary-container-tag }}
       primary-container-suffix: ${{ steps.suffix.outputs.primary-container-suffix }}
+      container-prefix: ${{ steps.container-prefix.outputs.prefix }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -59,6 +61,14 @@ jobs:
       - name: Resolve the primary version with vrg-ci-resolve
         id: derive
         uses: ./actions/shared/setup/vergil
+
+      # The image prefix: the caller's container-prefix, or the repo's
+      # [container].prefix (prod when unset) from vrg-container-prefix.
+      - name: Resolve the container image prefix
+        id: container-prefix
+        uses: ./actions/shared/setup/container-prefix
+        with:
+          container-prefix: ${{ inputs.container-prefix }}
 
       # The primary version's image suffix. Fails when the caller passes a
       # container-suffix that disagrees with it.
@@ -74,7 +84,7 @@ jobs:
     name: version-bump
     needs: setup
     runs-on: ubuntu-24.04
-    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-${{ needs.setup.outputs.primary-container-suffix }}:${{ needs.setup.outputs.primary-container-tag }}
+    container: ghcr.io/vergil-project/${{ needs.setup.outputs.container-prefix }}-${{ needs.setup.outputs.primary-container-suffix }}:${{ needs.setup.outputs.primary-container-tag }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
