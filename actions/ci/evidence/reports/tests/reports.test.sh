@@ -473,7 +473,7 @@ case_tools typescript test '[{"name":"vitest"},{"name":"@vitest/coverage-v8"}]'
 case_tools typescript audit '[{"name":"npm audit"},{"name":"vrg-npm-license-gate"}]'
 case_tools typescript lint '[{"name":"prettier"},{"name":"eslint"}]'
 case_tools typescript typecheck '[{"name":"tsc"}]'
-case_tools python typecheck '[{"name":"mypy"},{"name":"ty"}]'
+case_tools python typecheck '[{"name":"ty"}]'
 case_tools python build '[{"name":"uv"}]'
 case_tools rust build '[{"name":"cargo"}]'
 case_tools typescript build '[{"name":"npm"}]'
@@ -566,7 +566,7 @@ fi
 name="lint-and-typecheck-are-gates"
 ok=1
 for gate in lint typecheck; do
-  workspace "${name}-${gate}" quality-ruff.json quality-mypy.xml quality-ty.log
+  workspace "${name}-${gate}" quality-ruff.json quality-ty.log
   run_reports stage python "$gate" 3.14 success
   if [ "$rc" -ne 0 ] || grep -qF "unknown gate" <<<"$stderr"; then
     fail_case "$name" "${gate} is not a gate: rc ${rc}, stderr ${stderr}"
@@ -578,10 +578,11 @@ if [ "$ok" -eq 1 ]; then
 fi
 
 case_stage python-lint-stages-ruff python lint \
-  "quality-ruff-1.0.json " quality-ruff.json quality-mypy.xml quality-ty.log
-case_stage python-typecheck-stages-mypy-and-ty python typecheck \
-  "quality-mypy-1.0.xml quality-ty-1.0.log " quality-ruff.json quality-mypy.xml \
-  quality-ty.log
+  "quality-ruff-1.0.json " quality-ruff.json quality-ty.log
+case_stage python-typecheck-stages-ty-only python typecheck \
+  "quality-ty-1.0.log " quality-ruff.json quality-ty.log
+case_stage python-typecheck-ignores-a-stray-mypy-report python typecheck \
+  "quality-ty-1.0.log " quality-ruff.json quality-mypy.xml quality-ty.log
 case_stage rust-lint-stages-rustfmt-and-clippy rust lint \
   "quality-clippy-1.0.json quality-rustfmt-1.0.log " quality-rustfmt.log \
   quality-clippy.json quality-cargo-check.json quality-build.log
@@ -633,12 +634,11 @@ if assert_staged "$name" "quality-cargo-check-1.99.json "; then
 fi
 
 # Python's lint and typecheck evidence is what ci-quality.yml hardcoded before
-# #1249, with ty's transcript and ty added (#1452): the files
-# quality-ruff-<version>.json, quality-mypy-<version>.xml and
-# quality-ty-<version>.log, and the tools vrg-validate-common,
-# vrg-validate-custom, ruff, mypy, ty.
+# #1249, with ty's transcript and ty added (#1452), and mypy dropped (#1541):
+# the files quality-ruff-<version>.json and quality-ty-<version>.log, and the
+# tools vrg-validate-common, vrg-validate-custom, ruff, ty.
 name="python-lint-matches-today"
-workspace "$name" quality-ruff.json quality-mypy.xml quality-ty.log
+workspace "$name" quality-ruff.json quality-ty.log
 run_reports stage python lint 3.13 success
 lint_staged="$(staged)"
 run_reports stage python typecheck 3.13 success
@@ -651,9 +651,9 @@ typecheck_tools="$(
   run_reports tools python typecheck
   sed -n 's/^tools=//p' "$outputs"
 )"
-today='[{"name": "vrg-validate-common"}, {"name": "vrg-validate-custom"}, {"name": "ruff"}, {"name": "mypy"}, {"name": "ty"}]'
+today='[{"name": "vrg-validate-common"}, {"name": "vrg-validate-custom"}, {"name": "ruff"}, {"name": "ty"}]'
 if [ "$lint_staged" != "quality-ruff-3.13.json " ] ||
-  [ "$both_staged" != "quality-mypy-3.13.xml quality-ruff-3.13.json quality-ty-3.13.log " ]; then
+  [ "$both_staged" != "quality-ruff-3.13.json quality-ty-3.13.log " ]; then
   fail_case "$name" "staged '${lint_staged}' then '${both_staged}'"
 elif ! jq -e -n --argjson l "$lint_tools" --argjson t "$typecheck_tools" \
   --argjson e "$today" \
@@ -665,7 +665,7 @@ else
 fi
 
 # A passing leg with no report fails, for each of the six entries.
-for entry in python/lint:quality-ruff.json python/typecheck:quality-mypy.xml \
+for entry in python/lint:quality-ruff.json \
   rust/lint:quality-clippy.json rust/typecheck:quality-cargo-check.json \
   typescript/lint:quality-eslint.json typescript/typecheck:quality-tsc.txt \
   python/typecheck:quality-ty.log rust/lint:quality-rustfmt.log \
@@ -718,7 +718,7 @@ done
 for language in go cpp; do
   for gate in lint typecheck; do
     name="no-contract-${language}-${gate}-warns-and-stages-nothing"
-    workspace "$name" quality-ruff.json quality-mypy.xml quality-clippy.json
+    workspace "$name" quality-ruff.json quality-clippy.json
     run_reports stage "$language" "$gate" 1.0 success
     if assert_no_contract_warning "$name" "$language" "$gate"; then
       if [ -e "${ws}/ci-reports" ]; then
@@ -1160,16 +1160,15 @@ fi
 name="expect-python-matches-today"
 workspace "$name"
 reports_dir quality-common.log quality-custom.log quality-ruff-3.13.json \
-  quality-ruff-3.14.json quality-mypy-3.13.xml quality-mypy-3.14.xml \
-  quality-ty-3.13.log quality-ty-3.14.log
+  quality-ruff-3.14.json quality-ty-3.13.log quality-ty-3.14.log
 run_expect python evidence-reports
 if [ "$rc" -ne 0 ]; then
   fail_case "$name" "expected exit 0, got ${rc}; stderr: ${stderr}"
 else
-  rm "${ws}/evidence-reports/quality-mypy-3.13.xml" \
-    "${ws}/evidence-reports/quality-mypy-3.14.xml"
+  rm "${ws}/evidence-reports/quality-ty-3.13.log" \
+    "${ws}/evidence-reports/quality-ty-3.14.log"
   run_expect python evidence-reports
-  if assert_error "$name" "no python typecheck leg staged its quality-mypy.xml"; then
+  if assert_error "$name" "no python typecheck leg staged its quality-ty.log"; then
     pass_case "$name"
   fi
 fi
@@ -1197,7 +1196,7 @@ fi
 
 name="expect-typescript-ignores-other-names"
 workspace "$name"
-reports_dir quality-ruff-1.0.json quality-mypy-1.0.xml quality-clippy-1.0.json \
+reports_dir quality-ruff-1.0.json quality-ty-1.0.log quality-clippy-1.0.json \
   quality-cargo-check-1.0.json
 run_expect typescript evidence-reports
 if assert_error "$name" "its quality-eslint.json" "its quality-tsc.txt"; then
@@ -1207,7 +1206,7 @@ fi
 # Rust's reports are never satisfied by Python's names.
 name="expect-rust-ignores-python-names"
 workspace "$name"
-reports_dir quality-ruff-1.99.json quality-mypy-1.99.xml
+reports_dir quality-ruff-1.99.json quality-ty-1.99.log
 run_expect rust evidence-reports
 if assert_error "$name" "its quality-clippy.json" "its quality-cargo-check.json"; then
   pass_case "$name"
@@ -1294,7 +1293,7 @@ fi
 
 name="expect-skip-record-beside-a-report-fails"
 workspace "$name"
-reports_dir quality-ruff-3.13.json quality-mypy-3.13.xml quality-mypy-3.14.xml
+reports_dir quality-ruff-3.13.json quality-ty-3.13.log quality-ty-3.14.log
 skip_record python lint 3.14
 run_expect python evidence-reports
 if assert_error "$name" "holds both a python lint skip record and the report"; then
@@ -1339,8 +1338,7 @@ for language in rust python; do
   case "$language" in
     rust) reports_dir quality-clippy-1.99.json quality-rustfmt-1.99.log \
       quality-cargo-check-1.99.json ;;
-    python) reports_dir quality-ruff-1.99.json quality-mypy-1.99.xml \
-      quality-ty-1.99.log ;;
+    python) reports_dir quality-ruff-1.99.json quality-ty-1.99.log ;;
   esac
   run_expect "$language" evidence-reports true
   if assert_error "$name" "no ${language} build leg staged its quality-build.log"; then
@@ -1407,8 +1405,7 @@ fi
 # wrote every other report passes, with a notice naming each transcript not
 # required; the build leg stages nothing.
 tooling_version="2.1.348"
-for entry in "python typecheck quality-mypy.xml quality-ty.log" \
-  "rust lint quality-clippy.json quality-rustfmt.log" \
+for entry in "rust lint quality-clippy.json quality-rustfmt.log" \
   "typescript lint quality-eslint.json quality-prettier.log"; do
   read -r language gate report transcript <<<"$entry"
   name="old-release-${language}-${gate}-does-not-require-${transcript}"
@@ -1438,17 +1435,9 @@ for language in python rust typescript; do
   fi
 done
 
-# A transcript an old release happens to leave is not required, so not staged.
-name="old-release-transcript-is-not-staged"
-workspace "$name" quality-mypy.xml quality-ty.log
-run_reports stage python typecheck 3.14 success
-if assert_staged "$name" "quality-mypy-3.14.xml "; then
-  pass_case "$name"
-fi
-
 name="old-release-expect-passes-without-transcripts"
 workspace "$name"
-reports_dir quality-ruff-3.14.json quality-mypy-3.14.xml quality-clippy-1.99.json \
+reports_dir quality-ruff-3.14.json quality-clippy-1.99.json \
   quality-cargo-check-1.99.json quality-eslint-node-24.json quality-tsc-node-24.txt
 ok=1
 for language in python rust typescript; do
@@ -1467,19 +1456,25 @@ tooling_version="$DEFAULT_TOOLING_VERSION"
 for v in 2.1.349 2.1.350 2.1.1000 2.2.0 3.0.0 2.1.349.dev1; do
   tooling_version="$v"
   name="release-${v}-requires-quality-ty.log"
-  workspace "$name" quality-mypy.xml
+  workspace "$name"
   run_reports stage python typecheck 3.14 success
   if assert_error "$name" "python typecheck gate passed but wrote no quality-ty.log"; then
     pass_case "$name"
   fi
 done
+# Before v2.1.349 the typecheck leg's only report is a transcript the release
+# does not write, so it stages nothing, even with a transcript left behind.
 for v in 2.1.348 2.0.999 1.9.400 0.0.1; do
   tooling_version="$v"
   name="release-${v}-does-not-require-quality-ty.log"
-  workspace "$name" quality-mypy.xml
+  workspace "$name" quality-ty.log
   run_reports stage python typecheck 3.14 success
-  if assert_staged "$name" "quality-mypy-3.14.xml "; then
-    pass_case "$name"
+  if assert_staged "$name" ""; then
+    if has_notice "$stdout" "has no report vergil-tooling ${v} writes"; then
+      pass_case "$name"
+    else
+      fail_case "$name" "no notice; stdout: ${stdout}"
+    fi
   fi
 done
 
@@ -1488,7 +1483,7 @@ done
 for v in "" v2.1.349 latest 2.1; do
   tooling_version="$v"
   name="tooling-version-'${v}'-fails-where-a-transcript-is-named"
-  workspace "tooling-version-${v:-empty}" quality-mypy.xml quality-ty.log
+  workspace "tooling-version-${v:-empty}" quality-ty.log
   run_reports stage python typecheck 3.14 success
   if [ -z "$v" ]; then
     want="TOOLING_VERSION is empty, but the python typecheck gate's quality-ty.log"
@@ -1503,7 +1498,7 @@ for v in "" v2.1.349 latest 2.1; do
     fi
   fi
   name="tooling-version-'${v}'-fails-in-expect-mode"
-  reports_dir quality-ruff-3.14.json quality-mypy-3.14.xml quality-ty-3.14.log
+  reports_dir quality-ruff-3.14.json quality-ty-3.14.log
   run_expect python evidence-reports false
   if assert_error "$name" "$want"; then
     pass_case "$name"
@@ -1578,13 +1573,12 @@ done
 # Only the skipped quality leg loses its tools; the other leg keeps its own.
 name="tools-not-bootstrapped-quality-leg-lists-no-tools"
 workspace "$name"
-reports_dir quality-common.log quality-custom.log quality-mypy-3.14.xml \
-  quality-ty-3.14.log
+reports_dir quality-common.log quality-custom.log quality-ty-3.14.log
 skip_record python lint 3.14
 run_tools_dir python lint evidence-reports
 if assert_tools_output "$name" '[]'; then
   run_tools_dir python typecheck evidence-reports
-  if assert_tools_output "$name" '[{"name":"mypy"},{"name":"ty"}]'; then
+  if assert_tools_output "$name" '[{"name":"ty"}]'; then
     pass_case "$name"
   fi
 fi
