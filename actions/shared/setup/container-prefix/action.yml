@@ -1,0 +1,37 @@
+name: Resolve the container image prefix
+description: >-
+  Resolves a reusable workflow's container image prefix (`prod` or `dev`)
+  (epic vergil-project/vergil-actions#1540). The caller's explicit
+  `container-prefix` wins when it is set. Otherwise the prefix is what
+  `vrg-container-prefix` prints for this repo: its `[container].prefix`, or
+  `prod` when the repo sets none. It never falls back to `prod` silently: a
+  failing or empty `vrg-container-prefix`, or a value that is neither `prod`
+  nor `dev`, fails the step.
+
+  This action assumes vergil-tooling is already installed by a prior
+  `./actions/shared/setup/vergil` step, which puts `vrg-container-prefix` on
+  `PATH`.
+
+inputs:
+  container-prefix:
+    description: >-
+      The calling workflow's explicit `container-prefix` (prod or dev). When
+      set it is used as it is. When empty, the repo's prefix is read with
+      `vrg-container-prefix`.
+    required: false
+    default: ""
+
+outputs:
+  prefix:
+    description: The resolved container image prefix (prod or dev).
+    value: ${{ steps.resolve.outputs.prefix }}
+
+runs:
+  using: composite
+  steps:
+    - name: Resolve the container image prefix
+      id: resolve
+      shell: bash
+      env:
+        OVERRIDE: ${{ inputs.container-prefix }}
+      run: bash "${GITHUB_ACTION_PATH}/resolve.sh"
