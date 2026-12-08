@@ -5927,8 +5927,6 @@
       
         
       
-        
-      
     
     
     
@@ -5970,34 +5968,6 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../actions/ci-security-codeql/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    ci/security/codeql
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
             
               
                 
@@ -8057,17 +8027,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#codeql" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        CodeQL
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#semgrep" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -8401,17 +8360,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#codeql" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        CodeQL
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#semgrep" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -8502,7 +8450,7 @@
 
 <h1 id="security-scanning">Security Scanning<a class="headerlink" href="#security-scanning" title="Permanent link">&para;</a></h1>
 <h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
-<p>Three security scanning tools provide layered coverage:</p>
+<p>Two security scanning tools provide layered coverage:</p>
 <table>
 <thead>
 <tr>
@@ -8512,11 +8460,6 @@
 </tr>
 </thead>
 <tbody>
-<tr>
-<td><a href="../../actions/ci-security-codeql/">CodeQL</a></td>
-<td>GitHub-native SAST with deep semantic analysis</td>
-<td>SARIF uploaded to code scanning</td>
-</tr>
 <tr>
 <td><a href="../../actions/ci-security-semgrep/">Semgrep</a></td>
 <td>Fast pattern-based SAST with community rulesets</td>
@@ -8530,7 +8473,7 @@
 </tbody>
 </table>
 <h2 id="ghas-requirements">GHAS requirements<a class="headerlink" href="#ghas-requirements" title="Permanent link">&para;</a></h2>
-<p>All three tools upload results in SARIF format to GitHub Code Scanning, which
+<p>Both tools upload results in SARIF format to GitHub Code Scanning, which
 requires <strong>GitHub Advanced Security (GHAS)</strong>. GHAS is available by default, at
 no cost, on public repositories. Every repository is public, so GHAS is always
 available.</p>
@@ -8545,8 +8488,6 @@ removed, using the same semantics as the gate.</p>
 <p>The <strong>unfiltered</strong> SARIF (<code>semgrep-results.sarif</code>, <code>trivy-results.sarif</code>) is
 what the <code>security / evidence</code> job collects into the <code>ci-evidence-security</code>
 bundle, so every accepted suppression remains auditable there.</p>
-<p>CodeQL is not filtered: <code>github/codeql-action/analyze</code> uploads its results
-itself, so there is no separate upload step to hand a filtered file to.</p>
 <h2 id="check-names-in-the-pr-status-area">Check names in the PR status area<a class="headerlink" href="#check-names-in-the-pr-status-area" title="Permanent link">&para;</a></h2>
 <p>Each security scanner uploads its SARIF to code scanning, so it produces
 <strong>two</strong> check runs on a pull request:</p>
@@ -8558,10 +8499,6 @@ itself, so there is no separate upload step to hand a filtered file to.</p>
 </tr>
 </thead>
 <tbody>
-<tr>
-<td><code>security / codeql</code></td>
-<td><code>CodeQL</code></td>
-</tr>
 <tr>
 <td><code>security / semgrep</code></td>
 <td><code>Semgrep OSS</code></td>
@@ -8582,32 +8519,16 @@ results are uploaded (this needs the <code>security-events: write</code> permiss
 <ul>
 <li><code>security / trivy</code> and <code>security / semgrep</code> are always required.</li>
 <li><code>Trivy</code> and <code>Semgrep OSS</code> are always required.</li>
-<li><code>security / codeql</code> and <code>CodeQL</code> are required when the repository's primary
-  language is supported by CodeQL.</li>
 </ul>
 <p>See <a href="../required-checks/">Required Checks</a> for the full required set.</p>
 <h2 id="viewing-results">Viewing results<a class="headerlink" href="#viewing-results" title="Permanent link">&para;</a></h2>
 <p>Security scan results appear in the repository's <strong>Security</strong> tab:</p>
 <ol>
 <li>Navigate to <strong>Security &gt; Code scanning alerts</strong>.</li>
-<li>Filter by tool: <code>CodeQL</code>, <code>semgrep</code>, or <code>trivy-fs</code> / <code>trivy-image</code>.</li>
+<li>Filter by tool: <code>semgrep</code>, or <code>trivy-fs</code> / <code>trivy-image</code>.</li>
 <li>Each alert shows the affected file, line number, severity, and a description
    of the finding.</li>
 </ol>
-<h2 id="codeql">CodeQL<a class="headerlink" href="#codeql" title="Permanent link">&para;</a></h2>
-<p>CodeQL performs deep semantic analysis of source code. It understands data flow,
-control flow, and language-specific patterns.</p>
-<ul>
-<li><strong>Languages scanned</strong>: Python, Go, Rust, C++ and TypeScript.</li>
-<li><strong>Query suite</strong>: <code>+security-extended</code> (default) includes the standard security
-  queries plus extended checks.</li>
-<li><strong>Autobuild</strong>: CodeQL automatically detects the build system and compiles the
-  project.</li>
-</ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">vergil-project/vergil-actions/actions/ci/security/codeql@v2.1</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">with</span><span class="p">:</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="nt">language</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">python</span>
-</code></pre></div>
 <h2 id="semgrep">Semgrep<a class="headerlink" href="#semgrep" title="Permanent link">&para;</a></h2>
 <p>Semgrep provides fast, pattern-based static analysis with a large library of
 community-maintained rules.</p>
@@ -8618,10 +8539,10 @@ community-maintained rules.</p>
 <li><code>p/secrets</code> — Secret detection (API keys, tokens, passwords)</li>
 </ul>
 <p>Additional rulesets can be added via <code>extra-config</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">vergil-project/vergil-actions/actions/ci/security/semgrep@v2.1</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">with</span><span class="p">:</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="nt">language</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">golang</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="nt">extra-config</span><span class="p">:</span><span class="w"> </span><span class="s">"p/owasp-top-ten"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">vergil-project/vergil-actions/actions/ci/security/semgrep@v2.1</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">with</span><span class="p">:</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="nt">language</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">golang</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="nt">extra-config</span><span class="p">:</span><span class="w"> </span><span class="s">"p/owasp-top-ten"</span>
 </code></pre></div>
 <h2 id="trivy">Trivy<a class="headerlink" href="#trivy" title="Permanent link">&para;</a></h2>
 <p>Trivy scans for known vulnerabilities in dependencies and container images.</p>
@@ -8655,26 +8576,26 @@ community-maintained rules.</p>
 <h3 id="severity-filtering">Severity filtering<a class="headerlink" href="#severity-filtering" title="Permanent link">&para;</a></h3>
 <p>By default, only <code>CRITICAL</code> and <code>HIGH</code> severity vulnerabilities are reported.
 This can be adjusted:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">vergil-project/vergil-actions/actions/shared/security/trivy@v2.1</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">with</span><span class="p">:</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="nt">scan-type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">fs</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="nt">severity</span><span class="p">:</span><span class="w"> </span><span class="s">"CRITICAL,HIGH,MEDIUM"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">vergil-project/vergil-actions/actions/shared/security/trivy@v2.1</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">with</span><span class="p">:</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="nt">scan-type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">fs</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="nt">severity</span><span class="p">:</span><span class="w"> </span><span class="s">"CRITICAL,HIGH,MEDIUM"</span>
 </code></pre></div>
 <h3 id="exit-code-behavior">Exit code behavior<a class="headerlink" href="#exit-code-behavior" title="Permanent link">&para;</a></h3>
 <p>By default, Trivy exits with code <code>1</code> when vulnerabilities are found, failing
 the CI check. Set <code>exit-code: "0"</code> for advisory-only mode:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">vergil-project/vergil-actions/actions/shared/security/trivy@v2.1</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">with</span><span class="p">:</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nt">scan-type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">fs</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="nt">exit-code</span><span class="p">:</span><span class="w"> </span><span class="s">"0"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">vergil-project/vergil-actions/actions/shared/security/trivy@v2.1</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">with</span><span class="p">:</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="nt">scan-type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">fs</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="nt">exit-code</span><span class="p">:</span><span class="w"> </span><span class="s">"0"</span>
 </code></pre></div>
 <h2 id="workflow-permissions">Workflow permissions<a class="headerlink" href="#workflow-permissions" title="Permanent link">&para;</a></h2>
 <p>All security scanning jobs require the <code>security-events: write</code> permission:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">jobs</span><span class="p">:</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">codeql</span><span class="p">:</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="nt">permissions</span><span class="p">:</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">      </span><span class="nt">security-events</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">write</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">      </span><span class="nt">contents</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">read</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">jobs</span><span class="p">:</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">semgrep</span><span class="p">:</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nt">permissions</span><span class="p">:</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">      </span><span class="nt">security-events</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">write</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">      </span><span class="nt">contents</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">read</span>
 </code></pre></div>
 
 
