@@ -2,17 +2,16 @@
 
 ## Overview
 
-Three security scanning tools provide layered coverage:
+Two security scanning tools provide layered coverage:
 
 | Tool | Purpose | Output |
 | ------ | --------- | -------- |
-| [CodeQL](../actions/ci-security-codeql.md) | GitHub-native SAST with deep semantic analysis | SARIF uploaded to code scanning |
 | [Semgrep](../actions/ci-security-semgrep.md) | Fast pattern-based SAST with community rulesets | SARIF uploaded to code scanning |
 | [Trivy](../actions/shared-security-trivy.md) | Dependency vulnerability scanning and SBOM generation | SARIF uploaded to code scanning |
 
 ## GHAS requirements
 
-All three tools upload results in SARIF format to GitHub Code Scanning, which
+Both tools upload results in SARIF format to GitHub Code Scanning, which
 requires **GitHub Advanced Security (GHAS)**. GHAS is available by default, at
 no cost, on public repositories. Every repository is public, so GHAS is always
 available.
@@ -31,9 +30,6 @@ The **unfiltered** SARIF (`semgrep-results.sarif`, `trivy-results.sarif`) is
 what the `security / evidence` job collects into the `ci-evidence-security`
 bundle, so every accepted suppression remains auditable there.
 
-CodeQL is not filtered: `github/codeql-action/analyze` uploads its results
-itself, so there is no separate upload step to hand a filtered file to.
-
 ## Check names in the PR status area
 
 Each security scanner uploads its SARIF to code scanning, so it produces
@@ -41,7 +37,6 @@ Each security scanner uploads its SARIF to code scanning, so it produces
 
 | CI workflow job | SARIF analysis check |
 | ----------------- | ---------------------- |
-| `security / codeql` | `CodeQL` |
 | `security / semgrep` | `Semgrep OSS` |
 | `security / trivy` | `Trivy` |
 
@@ -56,8 +51,6 @@ Both columns are gated in both
 
 - `security / trivy` and `security / semgrep` are always required.
 - `Trivy` and `Semgrep OSS` are always required.
-- `security / codeql` and `CodeQL` are required when the repository's primary
-  language is supported by CodeQL.
 
 See [Required Checks](required-checks.md) for the full required set.
 
@@ -66,26 +59,9 @@ See [Required Checks](required-checks.md) for the full required set.
 Security scan results appear in the repository's **Security** tab:
 
 1. Navigate to **Security > Code scanning alerts**.
-2. Filter by tool: `CodeQL`, `semgrep`, or `trivy-fs` / `trivy-image`.
+2. Filter by tool: `semgrep`, or `trivy-fs` / `trivy-image`.
 3. Each alert shows the affected file, line number, severity, and a description
    of the finding.
-
-## CodeQL
-
-CodeQL performs deep semantic analysis of source code. It understands data flow,
-control flow, and language-specific patterns.
-
-- **Languages scanned**: Python, Go, Rust, C++ and TypeScript.
-- **Query suite**: `+security-extended` (default) includes the standard security
-  queries plus extended checks.
-- **Autobuild**: CodeQL automatically detects the build system and compiles the
-  project.
-
-```yaml
-- uses: vergil-project/vergil-actions/actions/ci/security/codeql@v2.1
-  with:
-    language: python
-```
 
 ## Semgrep
 
@@ -149,7 +125,7 @@ All security scanning jobs require the `security-events: write` permission:
 
 ```yaml
 jobs:
-  codeql:
+  semgrep:
     permissions:
       security-events: write
       contents: read

@@ -218,5 +218,5 @@ still ships the file, holding the one "no custom validator" line
   principle governs.
 - [Repository Rulesets](repository-rulesets.md) — how gates are enforced as
   required status checks that block merge.
-- [Security Scanning](security-scanning.md) — the CodeQL, Semgrep, and
-  Trivy gates, each a hard gate.
+- [Security Scanning](security-scanning.md) — the Semgrep and Trivy gates,
+  each a hard gate.
