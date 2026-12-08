@@ -172,7 +172,7 @@ vergil-tooling, not in this workflow, so a language's checks change there.
 | Language | Leg | Reports | Tools |
 | -------- | --- | ------- | ----- |
 | `python` | `lint` | `quality-ruff.json` | ruff |
-| `python` | `typecheck` | `quality-mypy.xml`, `quality-ty.log`* | mypy, ty |
+| `python` | `typecheck` | `quality-ty.log`* | ty |
 | `python` | `build` | `quality-build.log`* | uv |
 | `rust` | `lint` | `quality-rustfmt.log`*, `quality-clippy.json` | rustfmt, clippy |
 | `rust` | `typecheck` | `quality-cargo-check.json` | cargo |

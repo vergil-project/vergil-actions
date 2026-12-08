@@ -13,7 +13,7 @@
 #   python      test       coverage.xml junit.xml                    pytest, coverage.py
 #   python      audit      pip-audit.json licenses.json              pip-audit, pip-licenses
 #   python      lint       quality-ruff.json                         ruff
-#   python      typecheck  quality-mypy.xml quality-ty.log*          mypy, ty
+#   python      typecheck  quality-ty.log*                           ty
 #   python      build      quality-build.log*                        uv
 #   rust        test       coverage.xml junit.xml                    cargo-llvm-cov, cargo-nextest
 #   rust        audit      cargo-deny.json                           cargo-deny
@@ -257,7 +257,7 @@ report_files() {
     python/lint) printf '%s\n' quality-ruff.json ;;
     rust/lint) printf '%s\n' quality-rustfmt.log quality-clippy.json ;;
     typescript/lint) printf '%s\n' quality-prettier.log quality-eslint.json ;;
-    python/typecheck) printf '%s\n' quality-mypy.xml quality-ty.log ;;
+    python/typecheck) printf '%s\n' quality-ty.log ;;
     rust/typecheck) printf '%s\n' quality-cargo-check.json ;;
     typescript/typecheck) printf '%s\n' quality-tsc.txt ;;
     python/build | rust/build | typescript/build) printf '%s\n' quality-build.log ;;
@@ -353,7 +353,7 @@ report_tools() {
     python/test) printf '%s\n' '[{"name":"pytest"},{"name":"coverage.py"}]' ;;
     python/audit) printf '%s\n' '[{"name":"pip-audit"},{"name":"pip-licenses"}]' ;;
     python/lint) printf '%s\n' '[{"name":"ruff"}]' ;;
-    python/typecheck) printf '%s\n' '[{"name":"mypy"},{"name":"ty"}]' ;;
+    python/typecheck) printf '%s\n' '[{"name":"ty"}]' ;;
     python/build) printf '%s\n' '[{"name":"uv"}]' ;;
     rust/test) printf '%s\n' '[{"name":"cargo-llvm-cov"},{"name":"cargo-nextest"}]' ;;
     rust/audit) printf '%s\n' '[{"name":"cargo-deny"}]' ;;
