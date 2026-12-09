@@ -747,6 +747,8 @@
       
         
       
+        
+      
     
     
     
@@ -796,6 +798,34 @@
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/v2.1.110/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2.1.110
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
               
             
               
@@ -8425,13 +8455,6 @@ run.</p>
 <td>Run the scanner jobs (Trivy, Semgrep)</td>
 </tr>
 <tr>
-<td><code>run-codeql</code></td>
-<td>boolean</td>
-<td>no</td>
-<td><code>true</code></td>
-<td><strong>Deprecated</strong> — has no effect and will be removed. CodeQL is no longer run (its licence does not allow it on the Forgejo forge). Still accepted so consumers that pass it do not error</td>
-</tr>
-<tr>
 <td><code>container-prefix</code></td>
 <td>string</td>
 <td>no</td>
@@ -8454,8 +8477,7 @@ run.</p>
 </tr>
 </tbody>
 </table>
-<p>New callers should not pass <code>run-codeql</code>, <code>run-standards</code> or
-<code>container-suffix</code>.</p>
+<p>New callers should not pass <code>run-standards</code> or <code>container-suffix</code>.</p>
 <h2 id="required-permissions">Required permissions<a class="headerlink" href="#required-permissions" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">permissions</span><span class="p">:</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">contents</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">read</span>
