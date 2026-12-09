@@ -60,13 +60,13 @@ jobs:
 
       - name: Resolve the primary version with vrg-ci-resolve
         id: derive
-        uses: ./actions/shared/setup/vergil
+        uses: vergil-project/vergil-actions/actions/shared/setup/vergil@v2.1.110
 
       # The image prefix: the caller's container-prefix, or the repo's
       # [container].prefix (prod when unset) from vrg-container-prefix.
       - name: Resolve the container image prefix
         id: container-prefix
-        uses: ./actions/shared/setup/container-prefix
+        uses: vergil-project/vergil-actions/actions/shared/setup/container-prefix@v2.1.110
         with:
           container-prefix: ${{ inputs.container-prefix }}
 
@@ -74,7 +74,7 @@ jobs:
       # container-suffix that disagrees with it.
       - name: Resolve primary-container-suffix
         id: suffix
-        uses: ./actions/shared/setup/primary-suffix
+        uses: vergil-project/vergil-actions/actions/shared/setup/primary-suffix@v2.1.110
         with:
           primary-version: ${{ steps.derive.outputs.primary-version }}
           container-suffixes: ${{ steps.derive.outputs.container-suffixes }}
@@ -127,11 +127,11 @@ jobs:
 
       - name: Install vergil-tooling
         if: steps.release-model.outputs.releases == 'true'
-        uses: ./actions/shared/setup/vergil
+        uses: vergil-project/vergil-actions/actions/shared/setup/vergil@v2.1.110
 
       - name: Verify version bump
         if: steps.release-model.outputs.releases == 'true'
-        uses: ./actions/ci/version-bump/version-divergence
+        uses: vergil-project/vergil-actions/actions/ci/version-bump/version-divergence@v2.1.110
         with:
           head-version-command: vrg-version show
           main-version-command: vrg-version show --ref origin/main

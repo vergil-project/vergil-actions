@@ -33,11 +33,11 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Install vergil-tooling
-        uses: ./actions/shared/setup/vergil
+        uses: vergil-project/vergil-actions/actions/shared/setup/vergil@v2.1.110
 
       - name: Resolve the container image prefix
         id: container-prefix
-        uses: ./actions/shared/setup/container-prefix
+        uses: vergil-project/vergil-actions/actions/shared/setup/container-prefix@v2.1.110
         with:
           container-prefix: ${{ inputs.container-prefix }}
 
@@ -72,7 +72,7 @@ jobs:
           fetch-depth: 0
 
       - name: Install vergil-tooling
-        uses: ./actions/shared/setup/vergil
+        uses: vergil-project/vergil-actions/actions/shared/setup/vergil@v2.1.110
 
       - name: Detect docs
         id: detect
@@ -91,7 +91,7 @@ jobs:
 
       - name: Stage documentation sources
         if: steps.detect.outputs.present == 'true'
-        uses: ./actions/shared/docs/stage
+        uses: vergil-project/vergil-actions/actions/shared/docs/stage@v2.1.110
         env:
           VRG_TRUSTED_AUTHORS: ${{ vars.VRG_TRUSTED_AUTHORS }}
         with:
