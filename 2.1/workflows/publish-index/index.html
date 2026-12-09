@@ -745,6 +745,8 @@
       
         
       
+        
+      
     
     
     
@@ -794,6 +796,34 @@
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/v2.1.109/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2.1.109
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
               
             
               
@@ -6638,6 +6668,8 @@
       
         
       
+        
+      
     
     
     
@@ -6751,6 +6783,34 @@
     
   
     shared/setup/primary-suffix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../actions/shared-setup-container-prefix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    shared/setup/container-prefix
   
 
     
@@ -8352,7 +8412,8 @@
 --out _site</code>, which verifies, retains, indexes and signs the product releases.
 Its <code>deploy</code> job then publishes the site with the Actions-based Pages deploy.
 Last, it checks that Pages serves the index this run built (below).
-The workflow takes one input, <code>container-prefix</code> (default <code>prod</code>, or <code>dev</code>),
+The workflow takes one input, <code>container-prefix</code> (<code>prod</code> or <code>dev</code>; empty by
+default, which resolves to the repo's <code>[container].prefix</code> through <code>vrg-container-prefix</code>),
 which picks the image for its <code>build-index</code> job. That job runs in
 <code>&lt;prefix&gt;-base</code>, which carries its tools, so the job installs nothing. The
 <code>deploy</code> and <code>report</code> jobs stay on the bare <code>ubuntu-24.04</code> runner. Runs are

@@ -745,6 +745,8 @@
       
         
       
+        
+      
     
     
     
@@ -794,6 +796,34 @@
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/v2.1.109/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2.1.109
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
               
             
               
@@ -6638,6 +6668,8 @@
       
         
       
+        
+      
     
     
     
@@ -6751,6 +6783,34 @@
     
   
     shared/setup/primary-suffix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../actions/shared-setup-container-prefix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    shared/setup/container-prefix
   
 
     
@@ -8387,7 +8447,9 @@ Release. Repos with <code>[package]</code> in <code>vergil.toml</code> also buil
 <p>The <code>release</code> job runs in
 <code>ghcr.io/vergil-project/&lt;prefix&gt;-&lt;suffix&gt;:&lt;tag&gt;</code>:</p>
 <ul>
-<li><code>&lt;prefix&gt;</code> is <code>container-prefix</code> (default <code>prod</code>).</li>
+<li><code>&lt;prefix&gt;</code> is <code>container-prefix</code>. When the caller leaves it empty (the
+  default), it is the repo's <code>[container].prefix</code> as <code>vrg-container-prefix</code>
+  prints it, <code>prod</code> when unset; see <a href="../#container-image-prefix">Container image prefix</a>.</li>
 <li><code>&lt;suffix&gt;</code> and <code>&lt;tag&gt;</code> are the resolver's image suffix and tag for the
   primary version (<code>[ci].primary-version</code>, or the newest resolved version),
   the same image CI's primary leg runs on. The <code>setup</code> job runs the shared
@@ -8439,8 +8501,8 @@ fails <code>setup</code> too, and <code>release</code> does not run.</p>
 <tr>
 <td><code>container-prefix</code></td>
 <td>string</td>
-<td><code>prod</code></td>
-<td>Image name prefix (<code>prod</code> or <code>dev</code>). It picks the <code>release</code> job's image and, for repos with <code>[package]</code>, the <code>&lt;prefix&gt;-pkg-*</code> images of the <code>package-build</code> cells (<a href="../cd-release-packages/#container-prefix">binary packages</a>).</td>
+<td><code>""</code></td>
+<td>Image name prefix (<code>prod</code> or <code>dev</code>). Empty resolves it with <code>vrg-container-prefix</code> (the repo's <code>[container].prefix</code>, <code>prod</code> when unset); see <a href="../#container-image-prefix">Container image prefix</a>. It picks the <code>release</code> job's image and, for repos with <code>[package]</code>, the <code>&lt;prefix&gt;-pkg-*</code> images of the <code>package-build</code> cells (<a href="../cd-release-packages/#container-prefix">binary packages</a>).</td>
 </tr>
 <tr>
 <td><code>registry-publish</code></td>
