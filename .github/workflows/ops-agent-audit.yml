@@ -58,11 +58,11 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Install vergil-tooling
-        uses: ./actions/shared/setup/vergil
+        uses: vergil-project/vergil-actions/actions/shared/setup/vergil@v2.1.109
 
       - name: Resolve the container image prefix
         id: container-prefix
-        uses: ./actions/shared/setup/container-prefix
+        uses: vergil-project/vergil-actions/actions/shared/setup/container-prefix@v2.1.109
         with:
           container-prefix: ${{ inputs.container-prefix }}
 
@@ -127,7 +127,7 @@ jobs:
           fetch-depth: 0
 
       - name: Install vergil-tooling
-        uses: ./actions/shared/setup/vergil
+        uses: vergil-project/vergil-actions/actions/shared/setup/vergil@v2.1.109
 
       - name: Audit agent merges
         env:
