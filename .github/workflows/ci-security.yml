@@ -20,15 +20,6 @@ on:
         description: Run security scanner jobs
         type: boolean
         default: true
-      run-codeql:
-        # Deprecated: CodeQL was removed under v2.1 (its licence does not allow
-        # it on the Forgejo forge). Kept so consumers passing it do not error;
-        # remove in a coordinated follow-up once no consumer passes it.
-        description: >-
-          Deprecated; has no effect and will be removed. CodeQL is no longer
-          run.
-        type: boolean
-        default: true
       container-suffix:
         type: string
         required: false

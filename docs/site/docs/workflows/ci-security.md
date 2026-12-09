@@ -10,13 +10,11 @@ run.
 | ------- | ------ | ---------- | --------- | ------------- |
 | `language` | string | yes | — | Language for the security scanners (e.g., `python`, `go`, `rust`) |
 | `run-security` | boolean | no | `true` | Run the scanner jobs (Trivy, Semgrep) |
-| `run-codeql` | boolean | no | `true` | **Deprecated** — has no effect and will be removed. CodeQL is no longer run (its licence does not allow it on the Forgejo forge). Still accepted so consumers that pass it do not error |
 | `container-prefix` | string | no | `""` | Image name prefix (`prod` or `dev`) for the `semgrep` job's `<prefix>-base:latest` container. Empty resolves it with `vrg-container-prefix` (the repo's `[container].prefix`, `prod` when unset); see [Container image prefix](index.md#container-image-prefix). |
 | `run-standards` | boolean | no | `false` | **Deprecated** — no longer has any effect. The standards job it controlled was removed; the input is still accepted so consumers that pass it do not error |
 | `container-suffix` | string | no | — | **Deprecated** — fed the removed standards job and no longer has any effect. Still accepted so consumers that pass it do not error |
 
-New callers should not pass `run-codeql`, `run-standards` or
-`container-suffix`.
+New callers should not pass `run-standards` or `container-suffix`.
 
 ## Required permissions
 

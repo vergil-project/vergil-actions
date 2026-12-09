@@ -107,7 +107,6 @@ input):
 | Flag | Controls | Default |
 | ---- | -------- | ------- |
 | `run-security` | `security / trivy`, `security / semgrep` jobs | `true` |
-| `run-codeql` | Deprecated; has no effect (CodeQL is no longer run) | `true` |
 
 ```yaml
 security:
