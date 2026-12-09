@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.1.111] - 2026-12-09
+
+### Documentation
+
+- align the mermaid override with the reference (#1553) (#1554)
+
+### Features
+
+- report the CDN and origin headers for each file (#1556)
+
 ## [2.1.110] - 2026-12-09
 
 ### Features
