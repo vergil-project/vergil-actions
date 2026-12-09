@@ -8,26 +8,30 @@
 # `vrg-package matrix` names every cell's image
 # `ghcr.io/vergil-project/prod-pkg-<distro>:<version>`. Only that
 # `ghcr.io/vergil-project/prod-pkg-` start of a cell's `image` changes, to
-# `ghcr.io/vergil-project/<prefix>-pkg-`; with the default `prod` (which an
-# empty value also means) each output is passed on byte for byte. A cell whose
-# image is not under `prod-pkg-` keeps it, with a warning. Any other prefix, or
-# a missing or malformed output, fails. Both outputs are checked and rewritten
-# before either is written, so a bad one leaves no half-set outputs behind.
-# The log lists the image each cell will use.
+# `ghcr.io/vergil-project/<prefix>-pkg-`; with `prod` each output is passed on
+# byte for byte. A cell whose image is not under `prod-pkg-` keeps it, with a
+# warning. An empty prefix, any other prefix, or a missing or malformed output
+# fails. Both outputs are checked and rewritten before either is written, so a
+# bad one leaves no half-set outputs behind. The log lists the image each cell
+# will use.
 #
 # The logic lives here (not inline in action.yml) so it is unit-testable
 # (actions/cd/release/tests/package-image-prefix.test.sh runs it on fixture
 # outputs).
 #
-# Inputs (env): PREFIX (optional; empty means prod), BUILD and TEST (the
-# matrix's `build` and `test` outputs: one-line JSON arrays of cells, each
-# with a string `image`; a repo without [package] has `[]`).
+# Inputs (env): PREFIX (required: the resolved container-prefix, prod or dev),
+# BUILD and TEST (the matrix's `build` and `test` outputs: one-line JSON arrays
+# of cells, each with a string `image`; a repo without [package] has `[]`).
 # Output ($GITHUB_OUTPUT): build, test.
 set -euo pipefail
 
-# An empty input means the default, as `inputs.container-prefix || 'prod'`
-# does in the reusable workflows' `container:` lines.
-prefix="${PREFIX:-prod}"
+# No silent prod default: the caller must pass the resolved container-prefix
+# (the shared/setup/container-prefix action's `prefix` output).
+prefix="${PREFIX:-}"
+if [ -z "$prefix" ]; then
+  echo "::error::package/image-prefix: container-prefix is empty; the caller must pass the resolved container-prefix (the shared/setup/container-prefix action's prefix output)"
+  exit 1
+fi
 case "$prefix" in
   prod|dev) ;;
   *)

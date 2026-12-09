@@ -85,6 +85,10 @@ definition and optional supporting scripts.
   single-container job's image suffix from the resolver's primary version,
   with the caller's `container-suffix` as a must-match cross-check
   (auto-wired into `ci-quality`, `ci-version-bump` and `cd-release`).
+- **[shared/setup/container-prefix](shared-setup-container-prefix.md)** — Resolves
+  a reusable workflow's container image prefix (`prod` or `dev`): the caller's
+  explicit `container-prefix`, else what `vrg-container-prefix` prints for the
+  repository. It fails rather than defaulting to `prod` silently.
 - **[shared/setup/system-packages](shared-setup-system-packages.md)** — Installs
   a repository's declared `[container].system-packages` on CI test jobs
   (test-runtime only; auto-wired into `ci-test`).

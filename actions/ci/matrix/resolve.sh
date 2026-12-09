@@ -37,12 +37,19 @@
 set -euo pipefail
 
 registry="ghcr.io/vergil-project"
-prefix="${PREFIX:-prod}"
+prefix="${PREFIX:-}"
 
 error() {
   echo "::error::ci/matrix: $*" >&2
   exit 1
 }
+
+# No silent prod default: the caller must pass the resolved container-prefix
+# (the shared/setup/container-prefix action's `prefix` output).
+if [ -z "$prefix" ]; then
+  error "container-prefix is empty; the caller must pass the resolved" \
+    "container-prefix (the shared/setup/container-prefix action's prefix output)"
+fi
 
 for name in VERSIONS PRIMARY CONTAINER_TAGS CONTAINER_SUFFIXES; do
   if [ -z "${!name:-}" ]; then

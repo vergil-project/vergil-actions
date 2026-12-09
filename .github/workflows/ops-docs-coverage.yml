@@ -24,9 +24,10 @@ on:
       container-prefix:
         type: string
         required: false
-        default: prod
+        default: ""
         description: >-
-          Container image name prefix (prod or dev). Defaults to "prod".
+          Container image name prefix (prod or dev). Empty resolves it with
+          vrg-container-prefix (the repo's [container].prefix, prod when unset).
     secrets:
       APP_CLIENT_ID:
         required: true
@@ -37,7 +38,33 @@ permissions:
   contents: read
 
 jobs:
+  # The image prefix for the jobs below: the caller's container-prefix, or the
+  # repo's [container].prefix (prod when unset) from vrg-container-prefix. A job
+  # of its own. The gate requires a literal environment on every job of a
+  # workflow with required secrets (#1428), so it declares automation too.
+  container-prefix:
+    name: container-prefix
+    runs-on: ubuntu-24.04
+    environment: automation
+    permissions:
+      contents: read
+    outputs:
+      container-prefix: ${{ steps.container-prefix.outputs.prefix }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Install vergil-tooling
+        uses: ./actions/shared/setup/vergil
+
+      - name: Resolve the container image prefix
+        id: container-prefix
+        uses: ./actions/shared/setup/container-prefix
+        with:
+          container-prefix: ${{ inputs.container-prefix }}
+
   docs-coverage:
+    needs: container-prefix
     name: docs-coverage
     runs-on: ubuntu-24.04
     environment: automation
@@ -49,7 +76,7 @@ jobs:
     concurrency:
       group: ${{ github.repository }}/docs-coverage
       cancel-in-progress: false
-    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+    container: ghcr.io/vergil-project/${{ needs.container-prefix.outputs.container-prefix }}-base:latest
     steps:
       - name: Generate app token
         id: app-token
@@ -112,13 +139,13 @@ jobs:
   # actions/ops/report/tests/reporting-jobs.test.sh guards this layout.
   report:
     name: report
-    needs: docs-coverage
+    needs: [container-prefix, docs-coverage]
     if: always()
     runs-on: ubuntu-24.04
     environment: automation
     permissions:
       contents: read
-    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+    container: ghcr.io/vergil-project/${{ needs.container-prefix.outputs.container-prefix }}-base:latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v6

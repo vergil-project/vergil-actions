@@ -43,9 +43,11 @@ inputs:
       version to its image suffix.
     required: true
   container-prefix:
-    description: Container image name prefix (prod or dev).
-    required: false
-    default: prod
+    description: >-
+      The resolved container image name prefix (prod or dev), from the
+      shared/setup/container-prefix action. Required and non-empty: an empty
+      value fails the action rather than defaulting to prod.
+    required: true
   container-suffix:
     description: >-
       The calling workflow's `container-suffix`, as a cross-check only: when

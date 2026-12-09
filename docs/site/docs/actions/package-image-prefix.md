@@ -5,7 +5,7 @@ outputs of `vrg-package matrix`. `vrg-package matrix` names every cell's image
 `ghcr.io/vergil-project/prod-pkg-<distro>:<version>`. With
 `container-prefix: dev` this action rewrites the `prod-pkg-` start of each
 image to `dev-pkg-`, so the package jobs run on the development package
-images. With the default `prod` both outputs are passed on byte for byte.
+images. With `prod` both outputs are passed on byte for byte.
 
 This action is **wired automatically** into the `matrix` job of
 [`ci-package`](../workflows/ci-package.md#container-prefix) and the
@@ -35,7 +35,7 @@ The action needs `jq` on `PATH`.
 
 | Input | Required | Default | Description |
 | ----- | -------- | ------- | ----------- |
-| `container-prefix` | No | `prod` | The calling workflow's `container-prefix`: `prod` or `dev`. An empty value means `prod`. |
+| `container-prefix` | Yes | — | The resolved container prefix, from [`shared/setup/container-prefix`](shared-setup-container-prefix.md): `prod` or `dev`. Must be non-empty: an empty value fails rather than meaning `prod`. |
 | `build` | Yes | | The `vrg-package matrix` `build` output: a one-line JSON array of cells. |
 | `test` | Yes | | The `vrg-package matrix` `test` output: a one-line JSON array of cells. |
 
@@ -59,7 +59,7 @@ The action needs `jq` on `PATH`.
 
 The step fails with an `::error::` annotation, and writes no output, when:
 
-- `container-prefix` is not `prod`, `dev` or empty;
+- `container-prefix` is empty, or is not `prod` or `dev`;
 - `build` or `test` is empty;
 - `build` or `test` is not a one-line JSON array of objects that each have a
   string `image`.

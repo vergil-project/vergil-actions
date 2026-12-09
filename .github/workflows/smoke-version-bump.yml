@@ -1,0 +1,33 @@
+name: Smoke - ci/version-bump
+
+# Runs the framework-free harness of the version-divergence action's Compare
+# versions step (issue #1485): a failed or unreadable head or main version
+# fails the step with its own status and an ::error:: naming the version,
+# a malformed version (empty, multi-line, garbled) fails before the comparison,
+# PEP 440 and semver suffixes are accepted, and both values reach
+# vrg-version-divergence with the outputs written. It needs yq (preinstalled
+# on GitHub's ubuntu runners) and no network.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - actions/ci/version-bump/**
+      - .github/workflows/smoke-version-bump.yml
+
+permissions:
+  contents: read
+
+jobs:
+  fixtures:
+    name: ci/version-bump harness fixtures
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Run version-divergence compare harness
+        shell: bash
+        run: bash actions/ci/version-bump/version-divergence/tests/compare-versions.test.sh

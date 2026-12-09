@@ -84,8 +84,9 @@ running to GitHub's 6-hour limit.
 
 `vrg-package matrix` names every cell's image
 `ghcr.io/vergil-project/prod-pkg-<distro>:<version>`. The optional
-`container-prefix` input (`prod` or `dev`; default `prod`, which an empty
-value also means) picks the image
+`container-prefix` input (`prod` or `dev`; default empty, which resolves to the
+repo's `[container].prefix` through `vrg-container-prefix`, `prod` when unset; see
+[Container image prefix](index.md#container-image-prefix)) picks the image
 variant: with `dev`, the `matrix` job rewrites the `prod-pkg-` start of each
 image in its `build` and `test` outputs to `dev-pkg-`, so the build and
 install-test jobs run on the development package images. Nothing else in the
@@ -103,5 +104,5 @@ jobs:
   package:
     uses: vergil-project/vergil-actions/.github/workflows/ci-package.yml@v2.1
     with:
-      container-prefix: dev  # optional; omit for prod
+      container-prefix: dev  # optional; omit to use the repo's [container].prefix
 ```

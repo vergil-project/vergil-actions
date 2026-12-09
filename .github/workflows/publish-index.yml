@@ -31,11 +31,12 @@ on:
     inputs:
       container-prefix:
         description: >-
-          Container image name prefix (prod or dev). Defaults to "prod". It
-          picks the build-index job's image, `<prefix>-base` (issue #1134).
+          Container image name prefix (prod or dev). Empty resolves it with
+          vrg-container-prefix (the repo's [container].prefix, prod when unset).
+          It picks the build-index job's image, `<prefix>-base` (issue #1134).
         type: string
         required: false
-        default: prod
+        default: ""
     # The org automation App's credentials, for the ops-report action (epic
     # vergil-project/.github#1494), used only by the report job. Declared
     # optional a release before that job, so every caller could pass them
@@ -58,10 +59,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The image prefix for build-index: the caller's container-prefix, or the
+  # repo's [container].prefix (prod when unset) from vrg-container-prefix. A job
+  # of its own, with no environment, so index-signing keeps its steps.
+  container-prefix:
+    name: container-prefix
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      container-prefix: ${{ steps.container-prefix.outputs.prefix }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Install vergil-tooling
+        uses: ./actions/shared/setup/vergil
+
+      - name: Resolve the container image prefix
+        id: container-prefix
+        uses: ./actions/shared/setup/container-prefix
+        with:
+          container-prefix: ${{ inputs.container-prefix }}
+
   build-index:
     name: build-index
+    needs: container-prefix
     runs-on: ubuntu-24.04
-    container: ghcr.io/vergil-project/${{ inputs.container-prefix || 'prod' }}-base:latest
+    container: ghcr.io/vergil-project/${{ needs.container-prefix.outputs.container-prefix }}-base:latest
     # Cap the index build rather than leave it at GitHub's 360-minute
     # default, so the release stage waiting on it can tell slow from stuck.
     # Runs today take 20 to 27 minutes (one took 91), and vergil-tooling's

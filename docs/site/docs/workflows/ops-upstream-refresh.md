@@ -36,7 +36,7 @@ Each consumer calls it from its own `ops.yml` on its own schedule.
 
 | Input | Type | Required | Default | Description |
 | ----- | ---- | -------- | ------- | ----------- |
-| `container-prefix` | string | no | `prod` | Container image name prefix (`prod` or `dev`) |
+| `container-prefix` | string | no | `""` | Container image name prefix (`prod` or `dev`). Empty resolves it with `vrg-container-prefix` (the repo's `[container].prefix`, `prod` when unset); see [Container image prefix](index.md#container-image-prefix). |
 
 ## Secrets and variables
 
@@ -109,8 +109,8 @@ and both time limits.
 ## Behavior
 
 Both jobs run in
-`ghcr.io/vergil-project/<container-prefix>-base:latest` (`prod-base` by
-default). The workflow is in the concurrency group
+`ghcr.io/vergil-project/<container-prefix>-base:latest` (`prod-base` unless
+the repo's `[container].prefix` or an explicit `container-prefix` says otherwise). The workflow is in the concurrency group
 `<owner>/<repo>/upstream-refresh`: a new run waits for a running one,
 neither is cancelled, and one run's `prepare` and `publish` never interleave
 with another run's.

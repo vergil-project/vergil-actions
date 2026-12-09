@@ -10,7 +10,9 @@ Release. Repos with `[package]` in `vergil.toml` also build, sign and attach
 The `release` job runs in
 `ghcr.io/vergil-project/<prefix>-<suffix>:<tag>`:
 
-- `<prefix>` is `container-prefix` (default `prod`).
+- `<prefix>` is `container-prefix`. When the caller leaves it empty (the
+  default), it is the repo's `[container].prefix` as `vrg-container-prefix`
+  prints it, `prod` when unset; see [Container image prefix](index.md#container-image-prefix).
 - `<suffix>` and `<tag>` are the resolver's image suffix and tag for the
   primary version (`[ci].primary-version`, or the newest resolved version),
   the same image CI's primary leg runs on. The `setup` job runs the shared
@@ -39,7 +41,7 @@ fails `setup` too, and `release` does not run.
 | `language` | string | `""` | Language ecosystem (`go`, `python`, `rust`, `typescript`). Omit it for repos with no language. |
 | `container-suffix` | string | `""` | Cross-check only. The image suffix comes from the resolver. A non-empty value must equal the resolved primary suffix (e.g. `python`, `cpp-clang`, `base`), or `setup` fails. It never changes the image. |
 | `container-tag` | string | `""` | **Deprecated and ignored.** The tag comes from the resolver. A non-empty value only adds a `::warning::` to the run. The input is kept for one release so callers that still pass it do not fail: GitHub rejects a reusable-workflow call that passes an input the workflow does not declare. It is deleted once [vergil-tooling#3484](https://github.com/vergil-project/vergil-tooling/issues/3484) removes it from every caller. |
-| `container-prefix` | string | `prod` | Image name prefix (`prod` or `dev`). It picks the `release` job's image and, for repos with `[package]`, the `<prefix>-pkg-*` images of the `package-build` cells ([binary packages](cd-release-packages.md#container-prefix)). |
+| `container-prefix` | string | `""` | Image name prefix (`prod` or `dev`). Empty resolves it with `vrg-container-prefix` (the repo's `[container].prefix`, `prod` when unset); see [Container image prefix](index.md#container-image-prefix). It picks the `release` job's image and, for repos with `[package]`, the `<prefix>-pkg-*` images of the `package-build` cells ([binary packages](cd-release-packages.md#container-prefix)). |
 | `registry-publish` | boolean | `false` | Publish build artifacts to the language's package registry. |
 | `build-command` | string | `""` | Override the ecosystem's build command. |
 | `publish-command` | string | `""` | Override the ecosystem's publish command. |

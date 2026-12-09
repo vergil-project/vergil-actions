@@ -17,7 +17,7 @@ exit status, which the report job then reports to the org's operations queue.
 
 | Input | Type | Required | Default | Description |
 | ------- | ------ | ---------- | --------- | ------------- |
-| `container-prefix` | string | no | `prod` | Container image name prefix (`prod` or `dev`) |
+| `container-prefix` | string | no | `""` | Container image name prefix (`prod` or `dev`). Empty resolves it with `vrg-container-prefix` (the repo's `[container].prefix`, `prod` when unset); see [Container image prefix](index.md#container-image-prefix). |
 
 ## Secrets
 
