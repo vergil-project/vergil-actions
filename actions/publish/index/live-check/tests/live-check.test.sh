@@ -9,7 +9,8 @@
 # verify cases run the script with a fake `curl` and a fake `sleep` first on
 # PATH. The fake curl serves files from a fixture tree chosen by the round
 # number in the cache-busting query (<root>/<round>/, else <root>/default/),
-# writes Last-Modified and X-Cache headers, answers 404 for a missing file,
+# writes Last-Modified and X-Cache headers (plus the lines of an optional
+# .extra-headers file in the tree), answers 404 for a missing file,
 # and logs every request so the cache-busting and no-cache headers can be
 # asserted. The fake sleep only logs.
 set -euo pipefail
@@ -225,7 +226,7 @@ case_verify_stale_fails() {
   local want_sha got_sha
   want_sha="$(sha "${d}/new/deb/dists/noble/InRelease")"
   got_sha="$(sha "${d}/old/deb/dists/noble/InRelease")"
-  expect_out "$name" "^::error::GitHub Pages reported the Pages deployment of o/p run 42 attempt 1 successful, but after 3 round\(s\) https://example.test/packages/deb/dists/noble/InRelease is not the file this run built: expected sha256 ${want_sha}, got HTTP 200 with sha256 ${got_sha} \(Last-Modified: Mon, 09 Nov 2026 12:00:00 GMT, X-Cache: MISS\)" || return
+  expect_out "$name" "^::error::GitHub Pages reported the Pages deployment of o/p run 42 attempt 1 successful, but after 3 round\(s\) https://example.test/packages/deb/dists/noble/InRelease is not the file this run built: expected sha256 ${want_sha}, got HTTP 200 with sha256 ${got_sha} \(Last-Modified: Mon, 09 Nov 2026 12:00:00 GMT, X-Cache: MISS, Age: -, X-Served-By: -, X-Cache-Hits: -, X-GitHub-Request-Id: -\)" || return
   expect_out "$name" '^::error::Pages is not serving the index this run built \(3 of 3 file\(s\) wrong after 3 round\(s\), 1s apart\).*older deployment.*Re-run' || return
   if [ "$(wc -l <"${d}/sleep.log" | tr -d ' ')" != 2 ]; then
     fail_case "$name" "expected 2 sleeps for 3 rounds; got: $(cat "${d}/sleep.log")"
@@ -235,6 +236,26 @@ case_verify_stale_fails() {
 }
 case_verify_stale_fails
 
+case_verify_stale_reports_all_headers() {
+  local name="verify-stale-reports-cache-headers"
+  local d
+  d="$(new_case "$name")"
+  setup_verify "$d"
+  cp -R "${d}/old" "${d}/served/default"
+  printf '%s\n' \
+    'Age: 42' \
+    'X-Served-By: cache-lhr7345-LHR' \
+    'X-Cache-Hits: 3' \
+    'X-GitHub-Request-Id: 1A2B:3C4D:5E6F:7A8B:9C0D' \
+    >"${d}/served/default/.extra-headers"
+  run_verify "$d" --manifest "${d}/manifest" --attempts 2 --interval 0 \
+    --deployment "the Pages deployment of o/p run 43 attempt 1"
+  expect_rc "$name" 1 || return
+  expect_out "$name" '^::error::GitHub Pages reported the Pages deployment of o/p run 43 attempt 1 successful, but after 2 round\(s\) https://example.test/packages/deb/dists/noble/InRelease is not the file this run built: expected sha256 [0-9a-f]{64}, got HTTP 200 with sha256 [0-9a-f]{64} \(Last-Modified: Mon, 09 Nov 2026 12:00:00 GMT, X-Cache: MISS, Age: 42, X-Served-By: cache-lhr7345-LHR, X-Cache-Hits: 3, X-GitHub-Request-Id: 1A2B:3C4D:5E6F:7A8B:9C0D\)$' || return
+  pass_case "$name"
+}
+case_verify_stale_reports_all_headers
+
 case_verify_404_fails() {
   local name="verify-fails-on-404"
   local d
@@ -243,7 +264,7 @@ case_verify_404_fails() {
   mkdir -p "${d}/served/default"
   run_verify "$d" --manifest "${d}/manifest" --attempts 2 --interval 0
   expect_rc "$name" 1 || return
-  expect_out "$name" '^::error::.*InRelease is not the file this run built: expected sha256 [0-9a-f]{64}, got HTTP 404 \(Last-Modified: -, X-Cache: HIT\)' || return
+  expect_out "$name" '^::error::.*InRelease is not the file this run built: expected sha256 [0-9a-f]{64}, got HTTP 404 \(Last-Modified: -, X-Cache: HIT, Age: -, X-Served-By: -, X-Cache-Hits: -, X-GitHub-Request-Id: -\)' || return
   pass_case "$name"
 }
 case_verify_404_fails
