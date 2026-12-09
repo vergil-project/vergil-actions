@@ -64,8 +64,9 @@ files are live. A fetch error, a non-200 status or a wrong digest is retried
 until the window runs out: 30 rounds 10 seconds apart, about five minutes.
 The step then prints one `::error::` per file still wrong. Each one names the
 deployment (repository, run ID and attempt), the URL, the expected digest and
-what was served, with its HTTP status, digest, `Last-Modified` and `X-Cache`.
-A final `::error::` says Pages is likely serving an older deployment and
+what was served, with its HTTP status, digest, `Last-Modified`, `X-Cache`,
+`Age`, `X-Served-By`, `X-Cache-Hits` and `X-GitHub-Request-Id`. A header the
+response lacks is shown as `-`. A final `::error::` says Pages is likely serving an older deployment and
 recommends a re-run, or a GitHub Support ticket if the fault repeats.
 
 A malformed or empty manifest, a path containing `..`, or a bad `attempts` or
