@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.1.109] - 2026-12-09
+
+### Bug fixes
+
+- fail the version-bump gate when a version cannot be read (#1539)
+
+### Chores
+
+- sync the managed files with the released templates (#1545)
+
+### Features
+
+- resolve the container prefix with vrg-container-prefix (#1544)
+
+### Refactoring
+
+- drop mypy from the python typecheck evidence (#1543)
+
 ## [2.1.108] - 2026-12-08
 
 ### Documentation
