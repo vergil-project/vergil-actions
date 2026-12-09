@@ -28,7 +28,10 @@
 #       apart (default 10): about five minutes. Exits 0 once every file
 #       matches; otherwise prints one ::error:: per file still not live,
 #       naming <label>, the URL, the expected digest and what was served
-#       (HTTP status, digest, Last-Modified, X-Cache), and exits 1.
+#       (HTTP status, digest, Last-Modified, X-Cache, Age, X-Served-By,
+#       X-Cache-Hits, X-GitHub-Request-Id; each "-" when the response lacks
+#       it), and exits 1. The same header details are shown on the "live:"
+#       line for a file that matched.
 #
 # There is no fallback: a malformed manifest, an empty base URL, a fetch
 # error or a wrong file all fail the check. A fetch error or a non-200 status
@@ -172,7 +175,7 @@ cmd_verify() {
       fi
       touch "${tmp}/headers"
       local meta
-      meta="Last-Modified: $(header_value "${tmp}/headers" last-modified), X-Cache: $(header_value "${tmp}/headers" x-cache)"
+      meta="Last-Modified: $(header_value "${tmp}/headers" last-modified), X-Cache: $(header_value "${tmp}/headers" x-cache), Age: $(header_value "${tmp}/headers" age), X-Served-By: $(header_value "${tmp}/headers" x-served-by), X-Cache-Hits: $(header_value "${tmp}/headers" x-cache-hits), X-GitHub-Request-Id: $(header_value "${tmp}/headers" x-github-request-id)"
       if [ "$code" != "200" ]; then
         report[i]="HTTP ${code} (${meta})"
         pending=$((pending + 1))

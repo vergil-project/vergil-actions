@@ -5,7 +5,8 @@
 # Serves <FAKE_ROOT>/<round>/<path>, else <FAKE_ROOT>/default/<path>, where
 # <round> is the second field of the vrg-live-check cache-busting query and
 # <path> is the URL with FAKE_BASE and the query removed. Writes a header dump
-# (Last-Modified from the tree's .last-modified file, X-Cache: MISS) and prints
+# (Last-Modified from the tree's .last-modified file, X-Cache: MISS, then the
+# lines of the tree's optional .extra-headers file) and prints
 # the HTTP status like --write-out '%{http_code}'. A missing file is a 404. A
 # tree holding .curl-exit makes curl fail with that exit code. Every request
 # is logged to FAKE_CURL_LOG as "<url>|<request headers>".
@@ -38,14 +39,30 @@ if [ -f "${dir}/.curl-exit" ]; then
   exit "$(cat "${dir}/.curl-exit")"
 fi
 
+# extra_headers — the lines of the tree's optional .extra-headers file, each
+# with a CRLF ending, for the response's header block; nothing when absent.
+extra_headers() {
+  if [ -f "${dir}/.extra-headers" ]; then
+    sed 's/$/\r/' "${dir}/.extra-headers"
+  fi
+}
+
 if [ -f "${dir}/${path}" ]; then
   modified="unknown"
   [ -f "${dir}/.last-modified" ] && modified="$(cat "${dir}/.last-modified")"
-  printf 'HTTP/2 200\r\nlast-modified: %s\r\nx-cache: MISS\r\n\r\n' "$modified" >"$hdr"
+  {
+    printf 'HTTP/2 200\r\nlast-modified: %s\r\nx-cache: MISS\r\n' "$modified"
+    extra_headers
+    printf '\r\n'
+  } >"$hdr"
   cp "${dir}/${path}" "$out"
   printf '200'
 else
-  printf 'HTTP/2 404\r\nx-cache: HIT\r\n\r\n' >"$hdr"
+  {
+    printf 'HTTP/2 404\r\nx-cache: HIT\r\n'
+    extra_headers
+    printf '\r\n'
+  } >"$hdr"
   printf 'not found' >"$out"
   printf '404'
 fi
