@@ -3,8 +3,8 @@
 # Test the security gate in ci-security's evidence job (epic
 # vergil-project/.github#1476, epic vergil-project/.github#2029 step 2). The
 # gate requires trivy and semgrep to have succeeded, and nothing else. The
-# codeql job and its input are gone: the gate reads no run-codeql input and
-# accepts no skipped scanner.
+# codeql job and its input are gone: the workflow declares no run-codeql
+# input, and the gate reads none and accepts no skipped scanner.
 #
 # Framework-free and developer-runnable: `bash security-gate.test.sh`. CI
 # runs it from .github/workflows/smoke-setup-vergil.yml. It needs `yq`
@@ -18,8 +18,9 @@
 # the case does not set (such as `inputs.run-codeql`), is an error, so a gate
 # that reads an input the case does not give fails the check. The same checks
 # then run against broken copies of the workflow (a gate that accepts a
-# skipped scanner, a gate reading a further input, and a codeql job left in
-# place), which must fail, so the test is shown to catch the drift it guards.
+# skipped scanner, a gate reading a further input, a codeql job left in
+# place, and a run-codeql input declared), which must fail, so the test is
+# shown to catch the drift it guards.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -185,6 +186,11 @@ check_workflow() {
     return 1
   fi
 
+  if [ "$(yq -r '.on.workflow_call.inputs | has("run-codeql")' "$wf")" != false ]; then
+    echo "the workflow still declares a run-codeql input"
+    return 1
+  fi
+
   needs="$(yq -o=json '.jobs.evidence.needs' "$wf" | jq -c .)"
   if [ "$needs" != '["trivy","semgrep"]' ]; then
     echo "the evidence job's needs is ${needs}, not [\"trivy\",\"semgrep\"]"
@@ -250,6 +256,11 @@ expect_broken "detects-a-gate-reading-a-further-input" "${tmp}/further-input.yml
 yq '.jobs.codeql = {"runs-on": "ubuntu-24.04", "steps": [{"run": "true"}]}' \
   "$workflow" >"${tmp}/codeql-job.yml"
 expect_broken "detects-a-codeql-job-left-in-place" "${tmp}/codeql-job.yml"
+
+# A run-codeql input declared beside the other inputs.
+yq '.on.workflow_call.inputs."run-codeql" = {"type": "boolean", "default": true}' \
+  "$workflow" >"${tmp}/codeql-input.yml"
+expect_broken "detects-a-run-codeql-input-declared" "${tmp}/codeql-input.yml"
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
